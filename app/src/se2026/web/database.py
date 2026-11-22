@@ -37,6 +37,7 @@ class AppDatabase:
                     version TEXT NOT NULL,accepted_at INTEGER NOT NULL);
                 CREATE TABLE IF NOT EXISTS login_attempts(
                     client_hash TEXT PRIMARY KEY,failures INTEGER NOT NULL,window_start INTEGER NOT NULL);
+                CREATE TABLE IF NOT EXISTS retired_user_ids(id INTEGER PRIMARY KEY);
                 CREATE TABLE IF NOT EXISTS cache_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS directory_rows(
                     id INTEGER PRIMARY KEY,scope TEXT NOT NULL,source TEXT NOT NULL,

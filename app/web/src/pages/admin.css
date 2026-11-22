@@ -25,16 +25,18 @@
 .accounts-page .account-list { overflow-x:auto; }
 .account-table { width:100%; border-collapse:collapse; table-layout:fixed; }
 .account-table th { padding:11px 16px; background:#f8fafb; font-size:12px; color:var(--muted); font-weight:600; text-align:left; }
-.account-table th:first-child { width:36%; }
+.account-table th:first-child { width:33%; }
 .account-table th:nth-child(2) { width:25%; }
 .account-table th:nth-child(3) { width:27%; }
-.account-table th:last-child { width:12%; text-align:center; }
+.account-table th:last-child { width:15%; text-align:center; }
 .accounts-page .account-row { display:table-row; }
 .accounts-page .account-row td { padding:10px 16px; border-top:1px solid var(--line); vertical-align:middle; font-size:13px; }
 .account-table .account-identity { overflow-wrap:anywhere; }
 .account-table .account-identity strong { font-size:13px; font-weight:600; }
 .account-table .account-identity small { font-size:11px; margin-top:2px; }
 .accounts-page .account-actions { display:table-cell; text-align:center; }
+.account-action-buttons { display:inline-flex; flex-wrap:wrap; justify-content:center; gap:2px; }
+.admin-modal .account-form .account-activate { display:flex; align-items:center; gap:8px; }
 .account-table .search-select { width:100%; max-width:190px; }
 .account-table .search-select-trigger { min-height:38px; font-size:12px; }
 .account-status { display:inline-block; font-size:11px; padding:3px 8px; border-radius:6px; background:#f0f3f6; color:var(--muted); }

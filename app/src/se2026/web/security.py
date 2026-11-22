@@ -1,4 +1,5 @@
 import secrets
+import sqlite3
 import re
 import time
 
@@ -202,34 +203,42 @@ def setup(payload: Credentials, request: Request):
 def login(payload: Credentials, request: Request, response: Response):
     request.state.activity_attempt = payload.username
     now = int(time.time())
-    client = token_hash(request.client.host if request.client else "local")
     db = request.app.state.app_db
     with db.connection() as con:
+        user = con.execute(
+            "SELECT id,username,password_hash,COALESCE(role_override,role) AS role,active,must_change_password FROM users WHERE username=?", (payload.username,)
+        ).fetchone()
+        if user:
+            request.state.activity_context = {"attempted_user_id": user["id"]}
+        # A shared proxy/network must not let one account lock out every user.
+        # Keep account IDs in the key so an admin password reset can unlock only
+        # that account. Unknown usernames are hashed and never stored as text.
+        account = str(user["id"]) if user else "unknown-" + token_hash(payload.username)
+        client = "login-v2:" + account + ":" + token_hash(request.client.host if request.client else "local")
         attempt = con.execute(
             "SELECT failures,window_start FROM login_attempts WHERE client_hash=?", (client,)
         ).fetchone()
         if attempt and attempt["failures"] >= 5 and now - attempt["window_start"] < 300:
-            raise HTTPException(429, "LOGIN_RATE_LIMIT")
-        user = con.execute(
-            "SELECT id,username,password_hash,COALESCE(role_override,role) AS role,active,must_change_password FROM users WHERE username=?", (payload.username,)
-        ).fetchone()
+            raise HTTPException(429, "LOGIN_RATE_LIMIT", headers={"Retry-After": str(300 - (now - attempt["window_start"]))})
     valid = hasher.verify(payload.password, user["password_hash"] if user else dummy_hash)
-    if user:
-        request.state.activity_context = {"attempted_user_id": user["id"]}
     if not user or not valid or not user["active"]:
         with db.connection() as con:
-            old = attempt["failures"] if attempt and now - attempt["window_start"] < 300 else 0
-            start = attempt["window_start"] if old else now
             con.execute(
-                "INSERT INTO login_attempts VALUES(?,?,?) ON CONFLICT(client_hash) DO UPDATE SET failures=excluded.failures,window_start=excluded.window_start",
-                (client, old + 1, start),
+                "INSERT INTO login_attempts VALUES(?,1,?) ON CONFLICT(client_hash) DO UPDATE SET "
+                "failures=CASE WHEN excluded.window_start-login_attempts.window_start<300 THEN login_attempts.failures+1 ELSE 1 END,"
+                "window_start=CASE WHEN excluded.window_start-login_attempts.window_start<300 THEN login_attempts.window_start ELSE excluded.window_start END",
+                (client, now),
             )
         db.audit(None, "LOGIN", "DENIED")
         raise HTTPException(401, "LOGIN_FAILED")
     token, csrf = secrets.token_urlsafe(48), secrets.token_urlsafe(32)
     with db.connection() as con:
         con.execute("BEGIN IMMEDIATE")
-        if not con.execute("SELECT 1 FROM users WHERE id=? AND password_hash=? AND active=1", (user["id"], user["password_hash"])).fetchone():
+        user = con.execute(
+            "SELECT id,username,password_hash,COALESCE(role_override,role) AS role,active,must_change_password FROM users WHERE id=? AND username=? AND password_hash=? AND active=1",
+            (user["id"], payload.username, user["password_hash"]),
+        ).fetchone()
+        if not user:
             raise HTTPException(401, "LOGIN_FAILED")
         con.execute("DELETE FROM sessions WHERE expires_at<=?", (now,))
         con.execute("DELETE FROM login_attempts WHERE client_hash=?", (client,))
@@ -348,13 +357,15 @@ def users(request: Request, user=Depends(require_admin)):
 def add_user(payload: NewUser, request: Request, user=Depends(require_admin)):
     if payload.role not in ROLES:
         raise HTTPException(422, "ROLE_NOT_ALLOWED")
-    import sqlite3
-
     try:
         with request.app.state.app_db.connection() as con:
+            con.execute("BEGIN IMMEDIATE")
+            # SQLite's default ROWID allocator can reuse the last deleted ID,
+            # incorrectly attributing immutable activity evidence to a new user.
+            next_id = con.execute("SELECT COALESCE(MAX(id),0)+1 FROM (SELECT id FROM users UNION ALL SELECT id FROM retired_user_ids)").fetchone()[0]
             created = con.execute(
-                "INSERT INTO users(username,password_hash,role,role_override,created_at) VALUES(?,?,?,?,?)",
-                (payload.username, hasher.hash(payload.password), stored_role(payload.role), "matcher" if payload.role == "matcher" else None, int(time.time())),
+                "INSERT INTO users(id,username,password_hash,role,role_override,created_at) VALUES(?,?,?,?,?,?)",
+                (next_id, payload.username, hasher.hash(payload.password), stored_role(payload.role), "matcher" if payload.role == "matcher" else None, int(time.time())),
             ).lastrowid
     except sqlite3.IntegrityError:
         raise HTTPException(409, "USERNAME_ALREADY_EXISTS") from None
@@ -364,21 +375,71 @@ def add_user(payload: NewUser, request: Request, user=Depends(require_admin)):
 
 
 class UserUpdate(BaseModel):
-    role: str
-    active: bool
+    model_config = ConfigDict(extra="forbid")
+    username: str | None = Field(default=None, min_length=3, max_length=128, pattern=r"^[A-Za-z0-9_.@+-]+$")
+    password: str | None = Field(default=None, min_length=1, max_length=256)
+    role: str | None = None
+    active: bool | None = None
 
 
 @router.patch("/users/{user_id}")
 def update_user(user_id: int, payload: UserUpdate, request: Request, user=Depends(require_admin)):
-    if payload.role not in ROLES or user_id == user["id"]:
+    if payload.role is not None and payload.role not in ROLES:
         raise HTTPException(422, "ROLE_CHANGE_NOT_ALLOWED")
+    fields = payload.model_dump(exclude_unset=True)
+    if not fields or any(value is None for value in fields.values()):
+        raise HTTPException(422, "INVALID_REQUEST")
+    new_hash = hasher.hash(payload.password) if payload.password is not None else None
+    try:
+        with request.app.state.app_db.connection() as con:
+            con.execute("BEGIN IMMEDIATE")
+            target = con.execute("SELECT username,role,role_override,active FROM users WHERE id=?", (user_id,)).fetchone()
+            if not target:
+                raise HTTPException(404, "USER_NOT_FOUND")
+            target_role = public_role(target["role_override"] or target["role"])
+            role = payload.role if payload.role is not None else target_role
+            active = payload.active if payload.active is not None else bool(target["active"])
+            if user_id == user["id"] and (role != target_role or active != bool(target["active"])):
+                raise HTTPException(422, "ROLE_CHANGE_NOT_ALLOWED")
+            if target_role == "admin" and target["active"] and (role != "admin" or not active):
+                if con.execute("SELECT COUNT(*) FROM users WHERE role='admin' AND role_override IS NULL AND active=1").fetchone()[0] <= 1:
+                    raise HTTPException(422, "LAST_ADMIN_REQUIRED")
+            username = payload.username if payload.username is not None else target["username"]
+            changed = username != target["username"] or role != target_role or active != bool(target["active"]) or new_hash is not None
+            con.execute("UPDATE users SET username=?,role=?,role_override=?,active=? WHERE id=?",
+                        (username, stored_role(role) if role != target_role else target["role"],
+                         ("matcher" if role == "matcher" else None) if role != target_role else target["role_override"], int(active), user_id))
+            if new_hash is not None:
+                con.execute("UPDATE users SET password_hash=?,must_change_password=1 WHERE id=?", (new_hash, user_id))
+            if changed:
+                con.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
+                con.execute("DELETE FROM login_attempts WHERE client_hash LIKE ?", ("login-v2:" + str(user_id) + ":%",))
+            con.execute("INSERT INTO audit(occurred_at,user_id,action,outcome) VALUES(?,?,?,?)",
+                        (int(time.time()), user["id"], "USER_UPDATED", "OK"))
+    except sqlite3.IntegrityError:
+        raise HTTPException(409, "USERNAME_ALREADY_EXISTS") from None
+    request.state.activity_context = {"target_user_id": user_id, "target_role": role, "target_active": active,
+                                      "password_reset": new_hash is not None}
+    return {"status": "USER_UPDATED", "session_revoked": changed and user_id == user["id"]}
+
+
+@router.delete("/users/{user_id}")
+def delete_user(user_id: int, request: Request, user=Depends(require_admin)):
+    if user_id == user["id"]:
+        raise HTTPException(422, "SELF_DELETE_NOT_ALLOWED")
     with request.app.state.app_db.connection() as con:
-        changed = con.execute(
-            "UPDATE users SET role=?,role_override=?,active=? WHERE id=?", (stored_role(payload.role), "matcher" if payload.role == "matcher" else None, int(payload.active), user_id)
-        ).rowcount
-        if not changed:
+        con.execute("BEGIN IMMEDIATE")
+        target = con.execute("SELECT role,role_override,active FROM users WHERE id=?", (user_id,)).fetchone()
+        if not target:
             raise HTTPException(404, "USER_NOT_FOUND")
+        if target["role"] == "admin" and target["role_override"] is None and target["active"]:
+            if con.execute("SELECT COUNT(*) FROM users WHERE role='admin' AND role_override IS NULL AND active=1").fetchone()[0] <= 1:
+                raise HTTPException(422, "LAST_ADMIN_REQUIRED")
         con.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
-    request.app.state.app_db.audit(user["id"], "USER_UPDATED")
-    request.state.activity_context = {"target_user_id": user_id, "target_role": payload.role, "target_active": payload.active}
-    return {"status": "USER_UPDATED"}
+        con.execute("DELETE FROM login_attempts WHERE client_hash LIKE ?", ("login-v2:" + str(user_id) + ":%",))
+        con.execute("INSERT INTO retired_user_ids(id) VALUES(?)", (user_id,))
+        con.execute("DELETE FROM users WHERE id=?", (user_id,))
+        con.execute("INSERT INTO audit(occurred_at,user_id,action,outcome) VALUES(?,?,?,?)",
+                    (int(time.time()), user["id"], "USER_DELETED", "OK"))
+    request.state.activity_context = {"target_user_id": user_id}
+    return {"status": "USER_DELETED"}

@@ -17,7 +17,7 @@ from .xlsx_export import workbook_response
 
 router = APIRouter(prefix="/api/v1/activity", tags=["activity"], dependencies=[Depends(require_auth_enabled)])
 FIELDS = ("occurred_at", "user_id", "role", "session_ref", "request_id", "action", "evidence", "endpoint", "method", "status", "duration_ms", "response_bytes", "ip", "agent", "context", "previous_hash")
-ACTIONS = {"LOGIN", "LOGOUT", "PASSWORD_CHANGE", "COMMITMENT", "USER_CREATE", "USER_UPDATE", "DIRECTORY_SEARCH", "DETAIL_VIEW", "EXPORT", "API_ACCESS", "PAGE_VIEW", "CONTROL_CLICK", "MONITOR_VIEW", "MONITOR_EXPORT", "INTEGRITY_CHECK"}
+ACTIONS = {"LOGIN", "LOGOUT", "PASSWORD_CHANGE", "COMMITMENT", "USER_CREATE", "USER_UPDATE", "USER_DELETE", "DIRECTORY_SEARCH", "DETAIL_VIEW", "EXPORT", "API_ACCESS", "PAGE_VIEW", "CONTROL_CLICK", "MONITOR_VIEW", "MONITOR_EXPORT", "INTEGRITY_CHECK"}
 SCREENS = {"dashboard", "usaha", "keluarga", "data", "questionnaire", "pengaturan", "monitoring", "referensi", "kualitas", "login", "password", "commitment"}
 AccountScope = Literal["non_admin", "admin", "all"]
 
@@ -80,7 +80,7 @@ class ActivityLog:
         if endpoint.endswith("/auth/users") and request.method == "POST":
             action = "USER_CREATE"
         elif endpoint.endswith("/auth/users/{user_id}"):
-            action = "USER_UPDATE"
+            action = "USER_DELETE" if request.method == "DELETE" else "USER_UPDATE"
         elif "/directories/" in endpoint and endpoint.endswith("/search"):
             action = "DIRECTORY_SEARCH"
         elif "/questionnaires/" in endpoint:

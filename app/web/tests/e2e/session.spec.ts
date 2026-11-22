@@ -7,6 +7,14 @@ async function signIn(page:Page){
   await page.getByRole('button',{name:'Saya memahami dan berkomitmen',exact:true}).click()
 }
 
+test('login recovers from a CSRF cookie changed by another tab',async({page,context})=>{
+  await page.goto('/login')
+  await expect(page.getByLabel('Nama pengguna',{exact:true})).toBeVisible()
+  await context.addCookies([{name:'portal_csrf',value:'changed-in-another-tab-12345678901234567890',url:'http://127.0.0.1:8765',sameSite:'Strict'}])
+  await signIn(page)
+  await expect(page.getByRole('navigation',{name:'Menu utama'})).toBeVisible()
+})
+
 test('protected routes use login and return to the requested page with filters',async({page})=>{
   await page.goto('/usaha?tab=direktori&source=ub')
   await expect(page).toHaveURL(/\/login$/)

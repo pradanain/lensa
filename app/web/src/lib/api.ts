@@ -8,10 +8,11 @@ const messages:Record<string,string>={
   ACTIVITY_RECORD_UNAVAILABLE:'Pencatatan aktivitas tidak tersedia. Periksa koneksi sebelum melanjutkan.',ACTIVITY_EXPORT_TOO_LARGE:'Hasil melebihi 10.000 catatan. Persempit rentang tanggal atau filter.',
   COMMITMENT_REQUIRED:'Setujui pakta integritas untuk melanjutkan.',COMMITMENT_VERSION_CHANGED:'Pakta integritas diperbarui. Silakan baca dan setujui kembali.',COMMITMENT_ACCEPTANCE_REQUIRED:'Persetujuan diperlukan untuk membuka portal.',
   LOGIN_REQUIRED:'Silakan masuk untuk melanjutkan.',SESSION_EXPIRED:'Sesi berakhir. Silakan masuk kembali.',
-  LOGIN_FAILED:'Nama pengguna atau kata sandi belum sesuai.',LOGIN_RATE_LIMIT:'Terlalu banyak percobaan. Coba kembali dalam lima menit.',
+  LOGIN_FAILED:'Nama pengguna atau kata sandi belum sesuai, atau akun belum aktif.',LOGIN_RATE_LIMIT:'Percobaan untuk akun ini dibatasi sementara. Tunggu lima menit sejak percobaan pertama, lalu coba lagi atau hubungi administrator.',
   PASSWORD_CHANGE_REQUIRED:'Ganti kata sandi sementara sebelum melanjutkan.',PASSWORD_POLICY_REQUIRED:'Gunakan minimal 8 karakter, satu simbol, satu huruf besar, dan satu angka.',PASSWORD_MUST_DIFFER:'Kata sandi baru harus berbeda dari kata sandi lama.',PASSWORD_CONFIRMATION_MISMATCH:'Konfirmasi kata sandi belum sama.',CURRENT_PASSWORD_INVALID:'Kata sandi saat ini belum sesuai.',CSRF_REQUIRED:'Sesi keamanan perlu dimuat ulang.',
   DETAIL_ACCESS_REQUIRED:'Akun ini hanya memiliki akses agregat.',ADMIN_REQUIRED:'Fitur ini khusus administrator.',
   USERNAME_ALREADY_EXISTS:'Nama pengguna sudah digunakan.',INVALID_REQUEST:'Periksa kembali format isian.',
+  USER_NOT_FOUND:'Akun tidak ditemukan. Muat ulang daftar pengguna.',SELF_DELETE_NOT_ALLOWED:'Akun yang sedang digunakan tidak dapat dihapus.',LAST_ADMIN_REQUIRED:'Harus ada minimal satu administrator aktif.',ROLE_CHANGE_NOT_ALLOWED:'Peran atau status akun Anda sendiri tidak dapat diubah.',
   ROSTER_KEY_NOT_AVAILABLE:'Roster ini tidak tersedia pada versi yang dipilih.',QUESTIONNAIRE_VERSION_NOT_AVAILABLE:'Versi kuesioner tidak tersedia.',
   INTERNAL_ERROR_NO_SOURCE_VALUES_LOGGED:'Data belum dapat dimuat. Coba kembali atau periksa layanan lokal.',
 }
@@ -48,6 +49,18 @@ export async function api<T>(path:string,body?:unknown,method?:string,options?:{
   })
   const data=await readResponse(response,path)
   return data as T
+}
+
+export async function loginWithFreshCsrf(username:string,password:string):Promise<Session>{
+  // Other tabs and expired sessions may have replaced the shared CSRF cookie.
+  // Retry only an explicit CSRF rejection, before credentials were checked.
+  for(let attempt=0;attempt<2;attempt++){
+    const session=await api<Session>('/auth/session')
+    setCsrf(session.csrf_token)
+    try{return await api<Session>('/auth/login',{username,password})}
+    catch(error){if(!(error instanceof ApiError)||error.code!=='CSRF_REQUIRED'||attempt===1)throw error}
+  }
+  throw new ApiError(403,'CSRF_REQUIRED')
 }
 
 export type User={id:number|null;username:string;role:string;can_detail:boolean;can_sensitive:boolean}

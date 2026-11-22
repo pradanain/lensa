@@ -67,6 +67,7 @@ Image amd64: `ghcr.io/pradanain/lensa:latest`, dengan tag immutable `sha-<commit
 - Network Traefik existing: `cloudflared-net`; tidak ada port host yang dipublikasikan.
 - Compose production: `app/deploy/compose.yml`; file `compose.yaml` root hanya untuk pengembangan.
 - Login aktif secara default. Akun hanya ditambahkan admin dengan kata sandi sementara. Pada login pertama, pengguna wajib menggantinya (minimal 8 karakter, satu simbol, satu huruf besar dan satu angka; berbeda dari kata sandi lama), lalu menyetujui pakta integritas sebelum data dan ekspor dibuka. HTTPS, cookie Secure dan perlindungan CSRF tetap aktif; setup web production ditutup. Akun existing dipertahankan.
+- Pada Kelola pengguna, Edit mengganti username atau mereset sandi sementara; biarkan sandi kosong untuk mempertahankannya. Hapus meminta konfirmasi, mengakhiri semua sesi sasaran dan mempertahankan riwayat aktivitas. Akun sendiri tidak dapat dihapus. Pembatas login berlaku per akun dan koneksi agar pengguna pada jaringan/proxy bersama tidak saling terkunci; form login memperbarui token keamanan sebelum mengirim kredensial.
 - Workflow GitHub menguji source, membangun image, melakukan smoke test memakai data sintetis, lalu menerbitkan image SHA dan latest ke GHCR. Server hanya pull dan menjalankan image.
 - Repository dan image tidak membawa dataset sensus, RAW, akun, password atau backup privat. Dataset dan state ditransfer secara privat ke server.
 
