@@ -6,7 +6,7 @@ import re
 import time
 from pathlib import Path
 
-from .database import AppDatabase
+from .database import AppDatabase, next_user_id
 from .security import hasher, strong_password
 from .settings import Settings
 
@@ -23,9 +23,9 @@ def provision_matcher(settings, username, password):
         if con.execute("SELECT 1 FROM users WHERE username=?", (username,)).fetchone():
             raise ValueError("EXISTING_ACCOUNT_PRESERVED")
         con.execute(
-            "INSERT INTO users(username,password_hash,role,role_override,created_at,must_change_password) "
-            "VALUES(?,?,'analyst_detail','matcher',?,0)",
-            (username, hasher.hash(password), int(time.time())),
+            "INSERT INTO users(id,username,password_hash,role,role_override,created_at,must_change_password) "
+            "VALUES(?, ?,?,'analyst_detail','matcher',?,0)",
+            (next_user_id(con), username, hasher.hash(password), int(time.time())),
         )
         con.execute(
             "INSERT INTO audit(occurred_at,user_id,action,outcome) VALUES(?,NULL,'PRIVATE_MATCHER_PROVISIONED','OK')",

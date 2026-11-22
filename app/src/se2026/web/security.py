@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pwdlib import PasswordHash
 from pydantic import BaseModel, ConfigDict, Field
 
-from .database import token_hash
+from .database import next_user_id, token_hash
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 hasher = PasswordHash.recommended()
@@ -362,7 +362,7 @@ def add_user(payload: NewUser, request: Request, user=Depends(require_admin)):
             con.execute("BEGIN IMMEDIATE")
             # SQLite's default ROWID allocator can reuse the last deleted ID,
             # incorrectly attributing immutable activity evidence to a new user.
-            next_id = con.execute("SELECT COALESCE(MAX(id),0)+1 FROM (SELECT id FROM users UNION ALL SELECT id FROM retired_user_ids)").fetchone()[0]
+            next_id = next_user_id(con)
             created = con.execute(
                 "INSERT INTO users(id,username,password_hash,role,role_override,created_at) VALUES(?,?,?,?,?,?)",
                 (next_id, payload.username, hasher.hash(payload.password), stored_role(payload.role), "matcher" if payload.role == "matcher" else None, int(time.time())),

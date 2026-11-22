@@ -107,3 +107,10 @@ class AppDatabase:
 
 def token_hash(token):
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def next_user_id(con):
+    # Called inside BEGIN IMMEDIATE by every account-creation path.
+    return con.execute(
+        "SELECT COALESCE(MAX(id),0)+1 FROM (SELECT id FROM users UNION ALL SELECT id FROM retired_user_ids)"
+    ).fetchone()[0]

@@ -6,7 +6,7 @@ import re
 import time
 from pathlib import Path
 
-from .database import AppDatabase
+from .database import AppDatabase, next_user_id
 from .security import hasher, strong_password
 from .settings import Settings
 
@@ -21,8 +21,8 @@ def provision(settings, username, password):
         if con.execute("SELECT 1 FROM users LIMIT 1").fetchone():
             raise ValueError("EXISTING_ACCOUNTS_PRESERVED")
         con.execute(
-            "INSERT INTO users(username,password_hash,role,created_at) VALUES(?,?,?,?)",
-            (username, hasher.hash(password), "admin", int(time.time())),
+            "INSERT INTO users(id,username,password_hash,role,created_at) VALUES(?,?,?,?,?)",
+            (next_user_id(con), username, hasher.hash(password), "admin", int(time.time())),
         )
     db.audit(None, "PRIVATE_ADMIN_PROVISIONED")
 

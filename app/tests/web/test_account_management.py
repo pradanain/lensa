@@ -115,6 +115,17 @@ def test_existing_inactive_account_can_be_reactivated_in_edit(portal):
     assert login(TestClient(app), 'viewer').status_code == 200
 
 
+def test_private_matcher_provisioning_does_not_reuse_deleted_account_id(portal):
+    from se2026.web.matcher_account import provision_matcher
+
+    app, admin, settings = portal
+    retired = account_id(admin, 'analyst')
+    assert admin.delete(f'/api/v1/auth/users/{retired}').status_code == 200
+    provision_matcher(settings, 'synthetic.matcher', PASSWORD)
+    assert account_id(admin, 'synthetic.matcher') > retired
+    assert admin.get('/api/v1/activity/integrity').json()['valid']
+
+
 @pytest.mark.parametrize('payload', [{}, {'password': ''}, {'password': 'x' * 257}, {'username': None}, {'active': None}, {'username': 'has space'}, {'role': 'unknown'}, {'must_change_password': False}])
 def test_account_edit_rejects_invalid_updates(portal, payload):
     admin = portal[1]
