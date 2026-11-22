@@ -166,7 +166,7 @@ def test_role_change_revokes_sessions_and_self_change_rejected(portal, analyst):
     analyst_id = next(row["id"] for row in users if row["username"] == "analyst")
     assert (
         client.patch(
-            "/api/v1/auth/users/" + str(analyst_id), json={"role": "viewer", "active": True}
+            "/api/v1/auth/users/" + str(analyst_id), json={"role": "matcher", "active": True}
         ).status_code
         == 200
     )
