@@ -128,13 +128,13 @@ test('UB directory has no mandatory geography and directly opens UB blocks',asyn
   await expect(page.getByRole('heading',{name:'Blok I · Pekerja dan ekonomi (r20–25)',exact:true})).toBeVisible()
 })
 
-test('viewer can open detail and download Excel but cannot manage accounts',async({page})=>{
+test('viewer can open detail including NIK and download Excel but cannot manage accounts',async({page})=>{
   await login(page,'viewer')
-  await page.goto('/questionnaire/dtd/DTD-0001')
+  await page.goto('/questionnaire/dtd/DTD-0001?block=b_ak')
   await expect(page.getByRole('heading',{name:'Kuesioner SE2026',exact:true})).toBeVisible()
   expect((await page.request.get('/api/v1/questionnaires/dtd/DTD-0001')).status()).toBe(200)
   expect((await page.request.get('/api/v1/auth/users')).status()).toBe(403)
-  await expect(page.getByText('SYNTHETIC_PRIVATE_NIK',{exact:false})).toHaveCount(0)
+  await expect(page.locator('.form-stage')).toContainText('SYNTHETIC_PRIVATE_NIK')
   await page.goto('/usaha?tab=direktori')
   await expect(page.locator('.directory-table tbody tr').first()).toBeVisible()
   await page.getByRole('button',{name:'Unduh Excel sesuai pencarian dan filter',exact:true}).click()
@@ -1480,7 +1480,7 @@ test('family columns show building counts address and colored statuses without s
 })
 
 
-test('member NIK is searchable without a URL and hidden from analyst',async({page})=>{
+test('member NIK is searchable without a URL and visible to viewer',async({page})=>{
   await page.goto('http://127.0.0.1:8768/keluarga?tab=anggota')
   await expect(page.locator('.member-nik').first()).toBeVisible()
   const input=page.getByRole('textbox',{name:'Cari direktori',exact:true})
@@ -1494,8 +1494,7 @@ test('member NIK is searchable without a URL and hidden from analyst',async({pag
   await login(page,'analyst')
   await page.goto('/keluarga?tab=anggota')
   await expect(page.locator('.record-directory-table tbody tr').first()).toBeVisible()
-  await expect(page.locator('.member-nik code').first()).toHaveText('\u2022'.repeat(8))
-  await expect(page.locator('.record-directory-table')).not.toContainText('SYNTHETIC_PRIVATE_NIK')
+  await expect(page.locator('.member-nik code').first()).toHaveText('SYNTHETIC_PRIVATE_NIK')
 })
 
 

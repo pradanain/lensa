@@ -44,9 +44,9 @@ docker --config "$registry_config" pull "$image"
 # SQLite backup API is safe with the running app's WAL. The census mount is never written.
 echo 'Checking private state and creating consistent backups as UID 10001...'
 docker run --rm --network none --user 10001:10001 --read-only --cap-drop ALL --security-opt no-new-privileges \
-  --mount type=bind,src=/storage/data/lensa/state,dst=/state,readonly \
+  --mount type=bind,src=/storage/data/lensa/state,dst=/state \
   --mount type=bind,src=/storage/data/lensa/backups,dst=/backup \
-  --entrypoint python "$image" -c 'import sqlite3,sys; a=sqlite3.connect("file:/state/portal.sqlite?mode=ro",uri=True); b=sqlite3.connect("/backup/portal-"+sys.argv[1]+".sqlite"); a.backup(b); assert b.execute("PRAGMA quick_check").fetchone()[0]=="ok"; b.close(); a.close()' "$stamp"
+  --entrypoint python "$image" -c 'import sqlite3,sys; a=sqlite3.connect("file:/state/portal.sqlite?mode=ro",uri=True); a.execute("PRAGMA query_only=ON"); b=sqlite3.connect("/backup/portal-"+sys.argv[1]+".sqlite"); a.backup(b); assert b.execute("PRAGMA quick_check").fetchone()[0]=="ok"; b.close(); a.close()' "$stamp"
 tar -cz compose.yml .env deploy.sh | docker run --rm -i --network none --user 10001:10001 --read-only --cap-drop ALL \
   --mount type=bind,src=/storage/data/lensa/backups,dst=/backup \
   --entrypoint python "$image" -c 'import os,shutil,sys; p="/backup/config-"+sys.argv[1]+".tar.gz"; f=open(p,"xb"); shutil.copyfileobj(sys.stdin.buffer,f); f.close(); os.chmod(p,0o600)' "$stamp"

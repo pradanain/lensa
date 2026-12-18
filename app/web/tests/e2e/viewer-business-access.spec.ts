@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test'
 
-test('Viewer sees turnover, Maps and family address while identity numbers stay masked',async({page})=>{
+test('Viewer sees turnover, Maps, family address, and identity numbers',async({page})=>{
   await page.goto('/usaha?tab=direktori')
   await page.getByLabel('Nama pengguna',{exact:true}).fill('viewer')
   await page.getByLabel('Kata sandi',{exact:true}).fill('Synthetic-only-password-2026!')
@@ -34,6 +34,6 @@ test('Viewer sees turnover, Maps and family address while identity numbers stay 
   })
   await page.goto('/keluarga?tab=direktori')
   await expect(page.locator('td[data-column="family_address"]').first()).toHaveText('Jalan SINTETIS 10')
-  await expect(page.locator('.family-kk').first()).toContainText('••••••••')
+  await expect(page.locator('.family-kk').first()).toContainText('SYNTHETIC_PRIVATE_KK')
   await expect(page.locator('.directory-map').first()).toBeVisible()
 })
