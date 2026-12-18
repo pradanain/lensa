@@ -87,7 +87,7 @@ def _with_header(headers, rows):
 
 
 def directory_workbook(directory, scope, payload, role):
-    from ..analytics.turnover import GROUP_LABELS, BASIS_LABELS
+    from ..analytics.turnover import BASIS_LABELS, GROUP_LABELS
     result = directory.search(scope, payload, role, all_rows=True)
     fields = [
         ("Sumber", "source"),
@@ -136,7 +136,7 @@ def directory_workbook(directory, scope, payload, role):
 
     def rows():
         for item in result["rows"]:
-            row = [MASKED_VALUE if role != "admin" and field in {"member_nik", "family_kk"} else item.get(field) for _, field in fields]
+            row = [MASKED_VALUE if role not in {"admin", "viewer"} and field in {"member_nik", "family_kk"} else item.get(field) for _, field in fields]
             row[0] = "UB" if item["source"] == "ub" else "DTD" if scope in ("families", "members") else "UMKM"
             row[11] = re.sub(
                 r"^\s*\d+\s*[.)\-:]\s*", "", str(item.get("status_label") or item.get("status") or "")

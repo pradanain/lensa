@@ -1,13 +1,12 @@
 """Exercise the Bash health/rollback lifecycle without Docker or private data."""
 
-from pathlib import Path
-import shutil
 import shlex
+import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
-
 
 ROOT = Path(__file__).resolve().parents[3]
 GIT_BASH = Path("C:/Program Files/Git/bin/bash.exe")

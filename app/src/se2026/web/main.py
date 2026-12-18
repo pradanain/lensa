@@ -9,6 +9,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.staticfiles import StaticFiles
 
 from ..analytics.registry import AnalyticsError
+from .activity import ActivityLog, activity_middleware
+from .activity import router as activity_router
 from .database import AppDatabase
 from .directory import DirectoryIndex
 from .questionnaire import Questionnaires
@@ -16,7 +18,6 @@ from .references import References
 from .routers import analytics, quality, records, references
 from .security import router as auth_router
 from .settings import Settings
-from .activity import ActivityLog, activity_middleware, router as activity_router
 
 
 def create_app(settings=None):
@@ -52,7 +53,7 @@ def create_app(settings=None):
     app.state.activity = ActivityLog(app.state.app_db)
     app.state.references = References(settings.root)
     app.state.directory = DirectoryIndex(settings, app.state.app_db, app.state.references)
-    app.state.questionnaires = Questionnaires(settings, app.state.references)
+    app.state.questionnaires = Questionnaires(settings, app.state.references, app.state.directory.sls_reference)
     app.state.aggregate_cache = analytics.AggregateCache(settings)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
     app.middleware("http")(activity_middleware)
@@ -133,6 +134,13 @@ def create_app(settings=None):
             GZipMiddleware(StaticFiles(directory=web / "assets"), minimum_size=1024, compresslevel=5),
             name="assets",
         )
+
+    @app.get("/favicon.svg", include_in_schema=False)
+    def favicon():
+        icon = web / "favicon.svg"
+        if icon.is_file():
+            return FileResponse(icon, media_type="image/svg+xml")
+        return JSONResponse(status_code=404, content={"detail": "ENDPOINT_NOT_FOUND"})
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str):

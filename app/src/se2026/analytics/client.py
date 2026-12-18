@@ -7,13 +7,12 @@ import sqlite3
 from pathlib import Path
 
 from ..common import q
-from .geography import FIELDS,LEVELS,LENGTHS,bucket,geography_catalog
-from .numeric import ExactSum,ratio,worker_valid,worker_band,read_field
-from .registry import AnalyticsError,Registry
 from .business_audit import register_population
+from .geography import FIELDS, LENGTHS, LEVELS, bucket, geography_catalog
+from .numeric import ExactSum, ratio, read_field, worker_band, worker_valid
+from .registry import AnalyticsError, Registry
+from .snapshot import SnapshotMemo, snapshot_token
 from .turnover import register_turnover
-from .snapshot import SnapshotMemo,snapshot_token
-
 
 _verified_sources=SnapshotMemo(256)
 _geographies=SnapshotMemo(4)
@@ -51,7 +50,7 @@ class Analytics:
         path=Path(database or self.root/'data/processed/se2026.sqlite').resolve()
         self._database=path
         self._snapshot=snapshot_token(path,self.root)
-        self.registry=Registry(self.root)
+        self.registry=Registry.load(self.root)
         policy=json.loads((self.root/'app/config/analytics/dimensions/geography.json').read_text(encoding='utf-8'))
         if (policy['fields']!=list(FIELDS) or policy['levels']!=list(LEVELS) or policy['code_type']!='TEXT'
             or policy['observed_code_lengths']!=LENGTHS or policy['scope_prefix']!='6502'):

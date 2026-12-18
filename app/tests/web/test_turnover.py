@@ -1,13 +1,13 @@
 """Synthetic integration checks across registry, filtering, forms and export."""
-from io import BytesIO
 import sqlite3
+from io import BytesIO
 
-from openpyxl import load_workbook
 import pytest
-
+from openpyxl import load_workbook
 from se2026.analytics import Analytics
 from se2026.analytics.turnover import classify, lookup, record
 from se2026.common import sha256
+
 from .synthetic import V1, V2
 
 

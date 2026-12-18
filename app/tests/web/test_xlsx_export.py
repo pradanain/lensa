@@ -89,7 +89,7 @@ def test_kbli_export_matches_complete_filtered_and_suppressed_tree(portal, viewe
     assert empty.max_row == 1
 
 
-def test_viewer_exports_mask_every_sensitive_column_without_revealing_availability(portal, viewer):
+def test_viewer_exports_include_sensitive_columns(portal, viewer):
     app, _, settings = portal
     before = sha256(settings.census_db)
     expected = {
@@ -102,6 +102,5 @@ def test_viewer_exports_mask_every_sensitive_column_without_revealing_availabili
         values = list(sheet(response).values)
         assert len(values) > 1
         for name in columns:
-            assert all(row[values[0].index(name)] == MASKED_VALUE for row in values[1:])
-        assert 'SYNTHETIC_PRIVATE' not in str(values)
+            assert all(row[values[0].index(name)] != MASKED_VALUE for row in values[1:])
     assert sha256(settings.census_db) == before

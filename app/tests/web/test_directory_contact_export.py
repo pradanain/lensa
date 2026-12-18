@@ -3,7 +3,6 @@
 import sqlite3
 
 import pytest
-
 from se2026.common import sha256
 from se2026.web.detail_access import full_address
 from se2026.web.xlsx_export import MASKED_VALUE
@@ -28,7 +27,7 @@ def test_contact_export_exact_identity_address_maps_and_viewer_mask(portal, view
     before = sha256(settings.census_db)
     body = {"source": source, "q": aid, "page_size": 1, "page": 2}
     for user in [admin, viewer]:
-        workbook = sheet(user.post(f"/api/v1/directories/businesses/export", json=body))
+        workbook = sheet(user.post("/api/v1/directories/businesses/export", json=body))
         records = [dict(zip(next(workbook.values), row)) for row in list(workbook.values)[1:]]
         exact = next(row for row in records if source == "ub" or row["Roster"] == "001")
         assert exact["Penanggung Jawab"] == "PJ SINTETIS TEPAT"
@@ -49,9 +48,8 @@ def test_contact_export_exact_identity_address_maps_and_viewer_mask(portal, view
             assert all(workbook.cell(i, column).data_type == "s" for i in range(2, workbook.max_row + 1))
         assert "WRONG_PHONE" not in str(records) and "WRONG_NIK" not in str(records)
         api_rows = user.post("/api/v1/directories/businesses/search", json={**body, "page": 1, "page_size": 100}).json()["rows"]
-        if user is viewer:
-            assert all(row["person_in_charge_nik"] is None for row in api_rows)
-            assert nik not in str(api_rows)
+        exact_api = next(row for row in api_rows if source == "ub" or row["index1"] == "001")
+        assert exact_api["person_in_charge_nik"] == nik
     assert sha256(settings.census_db) == before
 
 
@@ -75,10 +73,10 @@ def test_family_and_member_exports_include_source_street_for_viewer(portal, view
     rows = [dict(zip(next(workbook.values), row)) for row in list(workbook.values)[1:]]
     assert rows and all(row["Alamat keluarga"] == "Jalan SINTETIS 20" for row in rows)
     assert all(row["Alamat lengkap"].startswith("Jalan SINTETIS 20, Desa/Kelurahan ") for row in rows)
-    assert all(row["Nomor KK"] == MASKED_VALUE for row in rows)
+    assert all(row["Nomor KK"] != MASKED_VALUE for row in rows)
 
 
-def test_viewer_form_reads_contact_and_maps_but_keeps_nik_private(portal, viewer):
+def test_viewer_form_reads_contact_maps_and_nik(portal, viewer):
     _, _, settings = portal
     with sqlite3.connect(settings.census_db) as con:
         con.execute("UPDATE mart_legalitas_usaha SET nik_pengusaha_pj='PRIVATE_PJ_NIK',nomor_telepon='00555123',nomor_hp_whatsapp='008123456789' WHERE assignment_id='DTD-0001'")
@@ -86,8 +84,8 @@ def test_viewer_form_reads_contact_and_maps_but_keeps_nik_private(portal, viewer
     response = viewer.get("/api/v1/questionnaires/dtd/DTD-0001", params={"version": V1, "business": "001"})
     form = response.json()
     answers = fields(form)
-    assert answers["blokl.nik_pengusaha"]["status"] == "RESTRICTED"
-    assert "PRIVATE_PJ_NIK" not in response.text
+    assert answers["blokl.nik_pengusaha"]["status"] == "ANSWERED"
+    assert answers["blokl.nik_pengusaha"]["value"] == "PRIVATE_PJ_NIK"
     assert answers["blokl.no_telp"]["value"] == "00555123"
     assert answers["blokl.hp"]["value"] == "008123456789"
     assert answers["blokl.alamat_usaha_var"]["value"] == "Jalan SINTETIS 10"

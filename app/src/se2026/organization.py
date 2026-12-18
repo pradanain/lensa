@@ -3,8 +3,8 @@ import json
 import shutil
 from pathlib import Path
 
-from .layout import DOCUMENTS, write_document
-from .common import dump, sha256, write_csv
+from .common import sha256, write_csv
+from .layout import write_document
 from .scanner import load_config
 
 

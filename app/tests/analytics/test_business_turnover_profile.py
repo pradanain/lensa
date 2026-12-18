@@ -1,7 +1,7 @@
 """Synthetic coverage of annual thresholds and monthly/missing exclusions."""
 import importlib.util
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import pytest
 

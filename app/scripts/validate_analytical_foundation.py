@@ -8,9 +8,9 @@ from xml.etree import ElementTree as ET
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'app/src'))
-from se2026.common import dump,sha256,utcnow,write_csv
 from se2026.analytics import Analytics
-from se2026.analytics.numeric import ExactSum,ratio
+from se2026.analytics.numeric import ExactSum, ratio
+from se2026.common import dump, sha256, utcnow, write_csv
 
 
 def totals(metric,rows):

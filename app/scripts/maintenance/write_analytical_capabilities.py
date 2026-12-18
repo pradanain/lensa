@@ -5,8 +5,8 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[3]
 sys.path.insert(0,str(ROOT/'app/src'))
+from se2026.common import dump, utcnow
 from se2026.layout import write_document
-from se2026.common import dump,utcnow
 from se2026.reporting import markdown_table
 
 SOURCE_CONTEXT={

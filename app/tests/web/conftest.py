@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
-from se2026.web.main import create_app
 from se2026.web.bootstrap import provision
+from se2026.web.main import create_app
 from se2026.web.settings import Settings
 
 from .synthetic import ROOT, make_database

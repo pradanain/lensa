@@ -18,6 +18,7 @@ from .xlsx_export import workbook_response
 router = APIRouter(prefix="/api/v1/activity", tags=["activity"], dependencies=[Depends(require_auth_enabled)])
 FIELDS = ("occurred_at", "user_id", "role", "session_ref", "request_id", "action", "evidence", "endpoint", "method", "status", "duration_ms", "response_bytes", "ip", "agent", "context", "previous_hash")
 ACTIONS = {"LOGIN", "LOGOUT", "PASSWORD_CHANGE", "COMMITMENT", "USER_CREATE", "USER_UPDATE", "USER_DELETE", "DIRECTORY_SEARCH", "DETAIL_VIEW", "EXPORT", "API_ACCESS", "PAGE_VIEW", "CONTROL_CLICK", "MONITOR_VIEW", "MONITOR_EXPORT", "INTEGRITY_CHECK"}
+TECHNICAL_ACTIONS = ("API_ACCESS", "CONTROL_CLICK", "MONITOR_VIEW")
 SCREENS = {"dashboard", "usaha", "keluarga", "data", "questionnaire", "pengaturan", "monitoring", "referensi", "kualitas", "login", "password", "commitment"}
 AccountScope = Literal["non_admin", "admin", "all"]
 
@@ -144,7 +145,7 @@ def browser_event(payload: BrowserEvent, request: Request, user=Depends(authenti
     return {"status": "RECORDED"}
 
 
-def filters(user_id, action, outcome, since, until, session_ref, resource_ref="", account_scope="non_admin"):
+def filters(user_id, action, outcome, since, until, session_ref, resource_ref="", account_scope="non_admin", hide_technical=False):
     terms, args = [], []
     # Preserve the recorded role, including for accounts whose role later changes.
     # Failed logins have no authenticated actor; classify known attempted admins
@@ -157,6 +158,9 @@ def filters(user_id, action, outcome, since, until, session_ref, resource_ref=""
     if user_id is not None:
         terms.append("(e.user_id=? OR (e.action='LOGIN' AND json_extract(e.context,'$.attempted_user_id')=?))")
         args.extend([user_id, user_id])
+    if hide_technical and not action:
+        terms.append("e.action NOT IN (" + ",".join("?" for _ in TECHNICAL_ACTIONS) + ")")
+        args.extend(TECHNICAL_ACTIONS)
     for clause, value in [("e.action=?", action), ("e.occurred_at>=?", since), ("e.occurred_at<=?", until), ("e.session_ref=?", session_ref)]:
         if value not in (None, ""):
             terms.append(clause)
@@ -174,8 +178,8 @@ def filters(user_id, action, outcome, since, until, session_ref, resource_ref=""
 
 
 @router.get("")
-def events(request: Request, account_scope: AccountScope = "non_admin", user_id: int | None = Query(default=None, ge=1), action: str = Query(default="", max_length=40), outcome: Literal["", "success", "failure"] = "", since: int | None = Query(default=None, ge=0), until: int | None = Query(default=None, ge=0), session_ref: str = Query(default="", max_length=32, pattern=r"^[a-f0-9]*$"), resource_ref: str = Query(default="", max_length=32, pattern=r"^[a-f0-9]*$"), page: int = Query(default=1, ge=1), page_size: int = Query(default=10, ge=1, le=100), user=Depends(require_admin)):
-    where, args = filters(user_id, action, outcome, since, until, session_ref, resource_ref, account_scope)
+def events(request: Request, account_scope: AccountScope = "non_admin", user_id: int | None = Query(default=None, ge=1), action: str = Query(default="", max_length=40), outcome: Literal["", "success", "failure"] = "", since: int | None = Query(default=None, ge=0), until: int | None = Query(default=None, ge=0), session_ref: str = Query(default="", max_length=32, pattern=r"^[a-f0-9]*$"), resource_ref: str = Query(default="", max_length=32, pattern=r"^[a-f0-9]*$"), hide_technical: bool = False, page: int = Query(default=1, ge=1), page_size: int = Query(default=10, ge=1, le=100), user=Depends(require_admin)):
+    where, args = filters(user_id, action, outcome, since, until, session_ref, resource_ref, account_scope, hide_technical)
     with request.app.state.app_db.connection() as con:
         con.execute("BEGIN")
         total = con.execute("SELECT count(*) FROM activity_events e" + where, args).fetchone()[0]
@@ -221,6 +225,7 @@ class ExportFilter(BaseModel):
     until: int | None = Field(default=None, ge=0)
     session_ref: str = Field(default="", max_length=32, pattern=r"^[a-f0-9]*$")
     resource_ref: str = Field(default="", max_length=32, pattern=r"^[a-f0-9]*$")
+    hide_technical: bool = False
 
 
 @router.post("/export")

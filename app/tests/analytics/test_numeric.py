@@ -1,7 +1,14 @@
 from decimal import Decimal
-import pytest
 
-from se2026.analytics.numeric import ExactSum,Quantity,parse_decimal,read_field,sum_quantities,worker_valid
+import pytest
+from se2026.analytics.numeric import (
+    ExactSum,
+    Quantity,
+    parse_decimal,
+    read_field,
+    sum_quantities,
+    worker_valid,
+)
 
 
 @pytest.mark.parametrize('value,status',[(None,'EMPTY'),('','EMPTY'),('  ','EMPTY'),('0','VALID'),

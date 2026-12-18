@@ -26,11 +26,12 @@ function ActivityMonitor(){
   const [sessionRef,setSessionRef]=useState('');const [resourceRef,setResourceRef]=useState('');const [tab,setTab]=useState('events')
   const [page,setPage]=useState(1);const [pageSize,setPageSize]=useState(10);const [error,setError]=useState('');const [busy,setBusy]=useState(false)
   const [datesOpen,setDatesOpen]=useState(false);const [detail,setDetail]=useState<Activity|null>(null)
+  const [hideTechnical,setHideTechnical]=useState(true)
   const specificUser=/^\d+$/.test(user)
   const accountFilter={account_scope:specificUser?'all':user,user_id:specificUser?Number(user):undefined}
-  const filter={...accountFilter,action,outcome,since:localDate(since),until:localDate(until,true),session_ref:sessionRef,resource_ref:resourceRef}
+  const filter={...accountFilter,action,outcome,since:localDate(since),until:localDate(until,true),session_ref:sessionRef,resource_ref:resourceRef,hide_technical:hideTechnical&&!action}
   const params=new URLSearchParams({page:String(page),page_size:String(pageSize)})
-  Object.entries(filter).forEach(([key,value])=>{if(value!==undefined&&value!=='')params.set(key,String(value))})
+  Object.entries(filter).forEach(([key,value])=>{if(value!==undefined&&value!==''&&value!==false)params.set(key,String(value))})
   const sessionParams=new URLSearchParams({account_scope:accountFilter.account_scope,...(specificUser?{user_id:user}:{})})
   const query=useQuery({queryKey:['activity',params.toString()],queryFn:({signal})=>api<Result>('/activity?'+params,undefined,undefined,{signal}),staleTime:0})
   const users=useQuery({queryKey:['users'],queryFn:()=>api<{rows:{id:number;username:string;role:string}[]}>('/auth/users')})
@@ -38,7 +39,7 @@ function ActivityMonitor(){
   const [integrity,setIntegrity]=useState<{valid:boolean;checked:number;last_id:number;head:string}|null>(null)
   async function verify(){setBusy(true);setError('');try{setIntegrity(await api('/activity/integrity'))}catch(e){setError(e instanceof Error?e.message:'Pemeriksaan gagal.')}finally{setBusy(false)}}
   async function download(){setBusy(true);setError('');try{await downloadXlsx('/activity/export',filter,'lensa-aktivitas-utc.xlsx')}catch(e){setError(e instanceof Error?e.message:'Unduhan gagal.')}finally{setBusy(false)}}
-  function reset(){setUser('non_admin');setAction('');setOutcome('');setSince('');setUntil('');setSessionRef('');setResourceRef('');setDatesOpen(false);setPage(1)}
+  function reset(){setUser('non_admin');setAction('');setOutcome('');setSince('');setUntil('');setSessionRef('');setResourceRef('');setHideTechnical(true);setDatesOpen(false);setPage(1)}
   function changeAccount(value:string){setUser(value);setSessionRef('');setResourceRef('');setPage(1)}
   function traceSession(ref:string,userId?:number|null){
     setAction('');setOutcome('');setSince('');setUntil('');setResourceRef('');setPage(1)
@@ -54,7 +55,7 @@ function ActivityMonitor(){
       <div className="activity-toolbar"><TabBar tabs={[{id:'events',label:'Aktivitas'},{id:'sessions',label:'Sesi terbaru'}]} value={tab} onChange={setTab}/><span className="activity-time-note">Waktu lokal perangkat</span></div>
       <div className="activity-filters">
         <label>Akun<SearchSelect aria-label="Filter akun" value={user} onValueChange={changeAccount}><option value="non_admin">Selain administrator</option><option value="all">Semua akun</option><option value="admin">Administrator saja</option>{users.data?.rows.map(row=><option key={row.id} value={row.id}>{row.username}{row.role==='admin'?' (Admin)':''}</option>)}</SearchSelect></label>
-        {tab==='events'&&<><label>Aktivitas<SearchSelect aria-label="Filter aktivitas" value={action} onValueChange={v=>{setAction(v);setPage(1)}}><option value="">Semua aktivitas</option>{query.data?.actions.map(value=><option key={value} value={value}>{labels[value]||value}</option>)}</SearchSelect></label><label>Hasil<SearchSelect aria-label="Filter hasil" value={outcome} onValueChange={v=>{setOutcome(v);setPage(1)}}><option value="">Semua hasil</option><option value="success">Berhasil</option><option value="failure">Gagal / ditolak</option></SearchSelect></label><Button variant="outline" aria-expanded={datesOpen} aria-controls="activity-dates" onClick={()=>setDatesOpen(!datesOpen)}><SlidersHorizontal size={15}/>Tanggal{since||until?' •':''}</Button></>}
+        {tab==='events'&&<><label>Aktivitas<SearchSelect aria-label="Filter aktivitas" value={action} onValueChange={v=>{setAction(v);setPage(1)}}><option value="">Semua aktivitas</option>{query.data?.actions.map(value=><option key={value} value={value}>{labels[value]||value}</option>)}</SearchSelect></label><label>Hasil<SearchSelect aria-label="Filter hasil" value={outcome} onValueChange={v=>{setOutcome(v);setPage(1)}}><option value="">Semua hasil</option><option value="success">Berhasil</option><option value="failure">Gagal / ditolak</option></SearchSelect></label>{!action&&<Button variant={hideTechnical?'secondary':'outline'} aria-pressed={hideTechnical} title={hideTechnical?'Klik untuk menampilkan panggilan API dan klik kontrol mentah':'Klik untuk menyembunyikan panggilan API dan klik kontrol mentah'} onClick={()=>{setHideTechnical(!hideTechnical);setPage(1)}}>{hideTechnical?'Aktivitas utama':'Termasuk log teknis'}</Button>}<Button variant="outline" aria-expanded={datesOpen} aria-controls="activity-dates" onClick={()=>setDatesOpen(!datesOpen)}><SlidersHorizontal size={15}/>Tanggal{since||until?' •':''}</Button></>}
         <Button variant="ghost" onClick={reset}>Reset filter</Button>
       </div>
       {tab==='events'&&datesOpen&&<div className="activity-dates" id="activity-dates"><label>Dari tanggal<Input type="date" aria-label="Dari tanggal" value={since} onChange={e=>{setSince(e.target.value);setPage(1)}}/></label><label>Sampai tanggal<Input type="date" aria-label="Sampai tanggal" value={until} onChange={e=>{setUntil(e.target.value);setPage(1)}}/></label></div>}

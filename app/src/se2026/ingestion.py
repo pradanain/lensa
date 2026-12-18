@@ -5,9 +5,20 @@ import json
 import sqlite3
 import uuid
 from decimal import Decimal, InvalidOperation
-from pathlib import Path
 
-from .common import digest, dump, identity, is_identity, q, records, sha256, sheets, timestamp, utcnow, xlsx_rows
+from .common import (
+    digest,
+    dump,
+    identity,
+    is_identity,
+    q,
+    records,
+    sha256,
+    sheets,
+    timestamp,
+    utcnow,
+    xlsx_rows,
+)
 from .scanner import load_config
 
 

@@ -1,6 +1,6 @@
 """Location provenance and source-path audit, without a scale/prelist eligibility gate."""
-from collections import Counter, defaultdict
 import sqlite3
+from collections import Counter, defaultdict
 
 from ..common import timestamp
 from .business_audit import COMPLETE, audit, duplicate_groups

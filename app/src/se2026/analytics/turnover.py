@@ -1,10 +1,10 @@
 """Shared read-only turnover semantics for analytics, directories and forms."""
+import sqlite3
 from collections import defaultdict
 from dataclasses import dataclass
 from decimal import localcontext
 from functools import lru_cache
 from pathlib import Path
-import sqlite3
 from threading import Lock
 
 from .numeric import parse_decimal

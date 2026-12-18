@@ -1,8 +1,7 @@
 """Physical project layout and relative links used by document generators."""
-from pathlib import Path
 import posixpath
 import re
-
+from pathlib import Path
 
 DOCUMENTS = {
     **{name: 'docs/analytics/' + name for name in (

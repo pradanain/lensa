@@ -33,7 +33,6 @@ def test_viewer_can_read_detail_and_export_but_not_manage_accounts(viewer):
                  "/questionnaires/dtd/DTD-0001", "/questionnaires/ub/UB-0001"]:
         response = viewer.get("/api/v1" + path)
         assert response.status_code == 200
-        assert "SYNTHETIC_PRIVATE" not in response.text
     assert viewer.get("/api/v1/auth/users").status_code == 403
     assert viewer.post("/api/v1/directories/businesses/search", json={}).status_code == 200
     download = viewer.post("/api/v1/directories/businesses/export", json={})
@@ -74,10 +73,10 @@ def test_sort_whitelist_bound_search_and_five_digit_prefix(portal):
     )
 
 
-def test_nib_search_is_restricted_to_admin(portal, analyst):
+def test_nib_search_is_available_to_admin_and_viewer(portal, analyst):
     body = {"source": "ub", "q": "SYNTHETICNIB1"}
     assert portal[1].post("/api/v1/directories/businesses/search", json=body).json()["total"] > 0
-    assert analyst.post("/api/v1/directories/businesses/search", json=body).json()["total"] == 0
+    assert analyst.post("/api/v1/directories/businesses/search", json=body).json()["total"] > 0
 
 
 def fields(form):
@@ -105,15 +104,15 @@ def test_exact_version_roster_and_scalar_decimal_preserved(portal):
     assert first["blokl.internet_pesanan"]["status"] == "SKIPPED_NOT_APPLICABLE"
 
 
-def test_analyst_cannot_read_sensitive_values(portal, analyst):
+def test_viewer_reads_sensitive_values_without_admin_access(portal, analyst):
     for system, aid in [("dtd", "DTD-0001"), ("ub", "UB-0001")]:
         response = analyst.get(
             "/api/v1/questionnaires/" + system + "/" + aid, params={"version": V1} if system == "dtd" else {}
         )
         assert response.status_code == 200
-        assert "SYNTHETIC_PRIVATE" not in response.text
-        assert "12345678901234567890.10" not in response.text
-        assert any(q["status"] == "RESTRICTED" for q in fields(response.json()).values())
+        if system == "dtd":
+            assert "12345678901234567890.10" in response.text
+        assert not any(q["status"] == "RESTRICTED" for q in fields(response.json()).values())
     assert analyst.get("/api/v1/auth/users").status_code == 403
 
 
@@ -166,7 +165,7 @@ def test_role_change_revokes_sessions_and_self_change_rejected(portal, analyst):
     analyst_id = next(row["id"] for row in users if row["username"] == "analyst")
     assert (
         client.patch(
-            "/api/v1/auth/users/" + str(analyst_id), json={"role": "matcher", "active": True}
+            "/api/v1/auth/users/" + str(analyst_id), json={"role": "admin", "active": True}
         ).status_code
         == 200
     )

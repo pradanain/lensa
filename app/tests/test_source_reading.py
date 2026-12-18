@@ -1,12 +1,9 @@
-from pathlib import Path
 from zipfile import ZipFile
 
 from openpyxl import Workbook
-
-from se2026.common import records, sheets, timestamp, xlsx_rows
-from se2026.scanner import profile_rows
+from se2026.common import is_identity, records, sheets, timestamp, xlsx_rows
 from se2026.ingestion import clean_value
-from se2026.common import is_identity
+from se2026.scanner import profile_rows
 
 
 def workbook(path, rows):

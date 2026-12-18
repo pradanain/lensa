@@ -3,7 +3,6 @@ import time
 
 import pytest
 from fastapi.testclient import TestClient
-
 from se2026.common import sha256
 from se2026.web.database import token_hash
 
@@ -115,14 +114,13 @@ def test_existing_inactive_account_can_be_reactivated_in_edit(portal):
     assert login(TestClient(app), 'viewer').status_code == 200
 
 
-def test_private_matcher_provisioning_does_not_reuse_deleted_account_id(portal):
-    from se2026.web.matcher_account import provision_matcher
-
-    app, admin, settings = portal
+def test_matcher_role_is_rejected_and_deleted_account_id_is_not_reused(portal):
+    app, admin, _ = portal
     retired = account_id(admin, 'analyst')
     assert admin.delete(f'/api/v1/auth/users/{retired}').status_code == 200
-    provision_matcher(settings, 'synthetic.matcher', PASSWORD)
-    assert account_id(admin, 'synthetic.matcher') > retired
+    assert admin.post('/api/v1/auth/users', json={'username': 'synthetic.matcher', 'password': PASSWORD, 'role': 'matcher'}).status_code == 422
+    assert admin.post('/api/v1/auth/users', json={'username': 'synthetic.viewer', 'password': PASSWORD, 'role': 'viewer'}).status_code == 200
+    assert account_id(admin, 'synthetic.viewer') > retired
     assert admin.get('/api/v1/activity/integrity').json()['valid']
 
 

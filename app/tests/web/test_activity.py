@@ -2,7 +2,9 @@ import hashlib
 import json
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+
 from fastapi.testclient import TestClient
+
 from .conftest import PASSWORD, sign_in
 
 
@@ -129,6 +131,7 @@ def test_log_failure_blocks_delivery_and_cannot_skip_gate(portal, monkeypatch):
 
 def test_non_admin_default_pagination_summary_sessions_and_export(portal, viewer):
     from io import BytesIO
+
     from openpyxl import load_workbook
 
     app, admin, settings = portal
@@ -174,3 +177,18 @@ def test_failed_admin_login_is_available_only_when_admins_are_selected(portal):
     assert event['id'] not in default_ids
     chosen_ids = {row['id'] for row in admin.get('/api/v1/activity?account_scope=admin&action=LOGIN').json()['rows']}
     assert event['id'] in chosen_ids
+
+
+def test_hide_technical_omits_raw_api_and_click_noise_unless_action_selected(portal, viewer):
+    _, admin, _ = portal
+    viewer.get('/api/v1/geography')
+    viewer.post('/api/v1/activity/events', json={'event': 'CONTROL_CLICK', 'screen': 'usaha', 'control': 'button'})
+    viewer.post('/api/v1/directories/businesses/search', json={'source': 'dtd'})
+    all_events = admin.get('/api/v1/activity?page_size=100').json()['rows']
+    assert {'API_ACCESS', 'CONTROL_CLICK', 'DIRECTORY_SEARCH'}.issubset({row['action'] for row in all_events})
+    substantive = admin.get('/api/v1/activity?hide_technical=true&page_size=100').json()['rows']
+    actions = {row['action'] for row in substantive}
+    assert 'DIRECTORY_SEARCH' in actions
+    assert not ({'API_ACCESS', 'CONTROL_CLICK', 'MONITOR_VIEW'} & actions)
+    explicit = admin.get('/api/v1/activity?hide_technical=true&action=CONTROL_CLICK').json()['rows']
+    assert explicit and all(row['action'] == 'CONTROL_CLICK' for row in explicit)

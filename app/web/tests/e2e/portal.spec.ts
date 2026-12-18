@@ -1330,7 +1330,7 @@ test('failed roster request keeps choices usable and never shows the previous an
   await expect(page.locator('.form-stage').getByRole('alert')).toHaveCount(0)
 })
 
-test('questionnaire cache is cleared when the session changes to a restricted role',async({page})=>{
+test('questionnaire cache is cleared when logging out and switching accounts',async({page})=>{
   await login(page)
   await page.goto('/questionnaire/dtd/DTD-0001?block=b_ak')
   await expect(page.locator('.form-stage')).toContainText('SYNTHETIC_PRIVATE_NIK')
@@ -1343,10 +1343,9 @@ test('questionnaire cache is cleared when the session changes to a restricted ro
   await expect(page.locator('.form-stage')).toHaveCount(0)
   await page.getByRole('button',{name:'Saya memahami dan berkomitmen',exact:true}).click()
   // Logout deliberately discards the previous page; reopen the same record
-  // under the new account to verify that private answers were not retained.
+  // under the Viewer account to verify Viewer can read full answers.
   await page.goto('/questionnaire/dtd/DTD-0001?block=b_ak')
-  await expect(page.locator('.form-stage')).toContainText('\u2022'.repeat(8))
-  await expect(page.locator('.form-stage')).not.toContainText('SYNTHETIC_PRIVATE_NIK')
+  await expect(page.locator('.form-stage')).toContainText('SYNTHETIC_PRIVATE_NIK')
 })
 
 
@@ -1781,13 +1780,12 @@ for (const tab of ['direktori','anggota']) {
     await login(page,'analyst')
     await page.goto('/keluarga?tab='+tab)
     await expect(page.locator('.record-directory-table tbody tr').first()).toBeVisible()
-    await expect(page.locator('.family-kk code').first()).toHaveText('\u2022'.repeat(8))
-    await expect(page.locator('.record-directory-table')).not.toContainText('SYNTHETIC_PRIVATE_KK')
+    await expect(page.locator('.family-kk code').first()).toHaveText('SYNTHETIC_PRIVATE_KK')
   })
 }
 
 
-test('temporary password accepts one character and role menu includes Matcher',async({page})=>{
+test('temporary password accepts one character and role menu lists Administrator and Viewer',async({page})=>{
   await login(page)
   await page.locator('.account-trigger').click()
   await page.getByRole('link',{name:'Users',exact:true}).click()
@@ -1795,10 +1793,9 @@ test('temporary password accepts one character and role menu includes Matcher',a
   const role=page.getByRole('combobox',{name:'Peran pengguna baru',exact:true})
   await expect(role).toHaveAttribute('data-value','viewer')
   await role.click()
-  await expect(page.getByRole('listbox').getByRole('option')).toHaveText(['Administrator','Viewer','Matcher'])
-  await page.getByRole('option',{name:'Matcher',exact:true}).click()
-  await expect(page.locator('.account-role-hint')).toContainText('Form, unduhan dan halaman lain ditutup.')
-  await selectValue(page,'Peran pengguna baru','viewer')
+  await expect(page.getByRole('listbox').getByRole('option')).toHaveText(['Administrator','Viewer'])
+  await page.getByRole('option',{name:'Viewer',exact:true}).click()
+  await expect(page.locator('.account-role-hint')).toContainText('Viewer dapat melihat seluruh data termasuk NIK, No. KK, dan rincian keuangan serta mengunduh Excel.')
   await page.getByLabel('Nama pengguna',{exact:true}).fill('simple.temporary')
   await page.getByLabel('Kata sandi sementara',{exact:true}).fill('a')
   await page.getByRole('dialog',{name:'Tambah pengguna'}).getByRole('button',{name:'Tambah pengguna',exact:true}).click()

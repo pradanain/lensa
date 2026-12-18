@@ -122,16 +122,23 @@ def kbli_tree(
         )
         for system in ["dtd", "ub"]
     }
+    counts_by_prefix = {}
+    for system in ["dtd", "ub"]:
+        prefix_map = {}
+        for row in actual[system]:
+            code = row["code"]
+            if not code:
+                continue
+            code_str = str(code)
+            meta = refs.kbli.get(code_str)
+            if not meta or (category and meta["category"] != category):
+                continue
+            key = code_str[:level]
+            prefix_map[key] = prefix_map.get(key, 0) + row["units"]
+        counts_by_prefix[system] = prefix_map
     for node in nodes:
         for system in ["dtd", "ub"]:
-            node[system + "_units"] = sum(
-                row["units"]
-                for row in actual[system]
-                if row["code"]
-                and str(row["code"]).startswith(node["prefix"])
-                and row["code"] in refs.kbli
-                and (not category or refs.kbli[row["code"]]["category"] == category)
-            )
+            node[system + "_units"] = counts_by_prefix[system].get(node["prefix"], 0)
     protected = suppress(nodes, ["dtd_units", "ub_units"], minimum)
     return dict(
         rows=protected[(page - 1) * page_size : page * page_size],

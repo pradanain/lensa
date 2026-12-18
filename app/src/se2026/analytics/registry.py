@@ -3,6 +3,9 @@ import json
 from pathlib import Path
 
 from ..common import q
+from .snapshot import SnapshotMemo, definitions_token
+
+_registry_cache = SnapshotMemo(16)
 
 
 class AnalyticsError(ValueError):
@@ -14,6 +17,16 @@ def nonempty(expression):
 
 
 class Registry:
+    @classmethod
+    def load(cls, root):
+        resolved = str(Path(root).resolve())
+        token = definitions_token(resolved)
+        return _registry_cache.get(
+            (resolved, token),
+            lambda: cls(resolved),
+            lambda: definitions_token(resolved) == token,
+        )
+
     def __init__(self,root):
         self.root=Path(root)
         self.sources=json.loads((self.root/'app/config/analytics/sources.json').read_text(encoding='utf-8'))

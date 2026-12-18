@@ -1,10 +1,9 @@
-from contextlib import contextmanager
 import sqlite3
+from contextlib import contextmanager
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
-
 from se2026.analytics import Analytics
 from se2026.common import sha256
 from se2026.web.directory import DirectoryIndex, DirectoryQuery

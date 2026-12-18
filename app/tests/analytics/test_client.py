@@ -3,7 +3,6 @@ import sqlite3
 from decimal import Decimal
 
 import pytest
-
 from se2026.analytics import Analytics
 from se2026.analytics.registry import AnalyticsError
 from se2026.common import sha256

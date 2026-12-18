@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[3]
 sys.path.insert(0,str(ROOT/'app/src'))
-from se2026.common import dump,q,sha256,utcnow,write_csv
+from se2026.common import dump, q, sha256, utcnow, write_csv
 
 
 def populated(column):

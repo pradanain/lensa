@@ -103,10 +103,10 @@ def test_informant_is_not_substituted_with_family_head_or_business_contact(porta
     assert fields(form)["blokl.no_telp"]["status"] == "ANSWERED"
 
 
-def test_analyst_gets_geography_without_gaining_sensitive_columns(portal, analyst):
+def test_analyst_gets_geography_and_sensitive_columns(portal, analyst):
     form = analyst.get("/api/v1/questionnaires/dtd/DTD-0001").json()
     assert fields(form)["b1_p.kec"]["status"] == "ANSWERED"
-    assert fields(form)["b5.no_kk"]["status"] == "RESTRICTED"
+    assert fields(form)["b5.no_kk"]["status"] == "ANSWERED"
 
 
 def test_assignment_geography_context_columns_are_validated(portal):

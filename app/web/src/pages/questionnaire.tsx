@@ -2,7 +2,7 @@ import {createContext, useContext, useEffect, useLayoutEffect, useRef, useState,
 import {useNavigate, useParams, useSearch} from '@tanstack/react-router'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {ArrowLeft, ArrowUp, BookOpen, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, MapPin, Maximize, Minimize, PanelLeftClose, PanelLeftOpen} from 'lucide-react'
-import {api, detailNavigation, type FormResult, type Question, type QuestionnaireLocation, type SearchState} from '@/lib/api'
+import {api, detailNavigation, setDetailNavigation, type FormResult, type Question, type QuestionnaireLocation, type SearchState} from '@/lib/api'
 import {MASKED_VALUE} from '@/lib/utils'
 import {answerText, questionNumber} from '@/lib/questionnaire-display'
 import {useAuth} from '@/auth'
@@ -111,6 +111,22 @@ function QuestionnaireContent() {
       void navigate({to: context.from === '/keluarga' ? '/keluarga' : '/usaha', search: context.search})
     }
   }
+  const navRows = detailNavigation?.rows || []
+  const activeRosterIndex = search.business || search.member || search.index1 || ''
+  const matchedIdx = navRows.findIndex(item => item.source === system && item.assignment_id === assignmentId && (!item.version || !form?.version || item.version === form.version) && (!item.index1 || !activeRosterIndex || item.index1 === activeRosterIndex))
+  const currentRecordIdx = matchedIdx >= 0 ? matchedIdx : (detailNavigation && navRows[detailNavigation.position]?.assignment_id === assignmentId ? detailNavigation.position : -1)
+  function openNeighbor(targetIdx: number) {
+    if (!detailNavigation || targetIdx < 0 || targetIdx >= navRows.length) return
+    const target = navRows[targetIdx]
+    setDetailNavigation({...detailNavigation, position: targetIdx})
+    const defaultBlock = detailNavigation.scope === 'businesses' ? 'blokl' : detailNavigation.scope === 'members' ? 'b_ak' : detailNavigation.scope === 'families' ? 'b5' : undefined
+    const nextBlock = target.source === 'ub' ? (system === 'ub' ? activeBlock : 'ub_i_1') : (system === 'dtd' ? activeBlock : defaultBlock)
+    void navigate({
+      to: '/questionnaire/$system/$assignmentId',
+      params: {system: target.source, assignmentId: target.assignment_id},
+      search: {block: nextBlock, version: target.version || undefined, index1: target.index1 || undefined},
+    })
+  }
   if (query.isPending) return <Loading variant="form" label="Memuat formulir..."/>
   if (query.error&&!form) return <><Button variant="ghost" onClick={back}><ArrowLeft size={16}/>Kembali ke daftar</Button><ErrorBox error={query.error} retry={() => void query.refetch()}/></>
   if (!form || !section) return null
@@ -144,7 +160,14 @@ function QuestionnaireContent() {
   }}>
     <h1 className="sr-only">Kuesioner {system === 'ub' ? 'Usaha Besar' : 'SE2026'}</h1>
     <aside className="form-reader-sidebar" aria-label="Blok kuesioner" hidden={sideClosed}>
-      <Button className="reader-back" variant="ghost" onClick={back}><ArrowLeft size={17}/>Kembali ke daftar</Button>
+      <div className="reader-sidebar-top">
+        <Button className="reader-back" variant="ghost" onClick={back}><ArrowLeft size={17}/>Kembali ke daftar</Button>
+        {navRows.length > 1 && currentRecordIdx >= 0 && <div className="reader-record-nav" role="group" aria-label="Navigasi record daftar">
+          <Button variant="outline" size="icon" className="reader-record-btn" disabled={currentRecordIdx <= 0} title="Record sebelumnya" aria-label="Record sebelumnya" onClick={() => openNeighbor(currentRecordIdx - 1)}><ChevronLeft size={15}/></Button>
+          <span className="reader-record-pos" title="Posisi pada halaman daftar saat ini">{currentRecordIdx + 1}/{navRows.length}</span>
+          <Button variant="outline" size="icon" className="reader-record-btn" disabled={currentRecordIdx >= navRows.length - 1} title="Record berikutnya" aria-label="Record berikutnya" onClick={() => openNeighbor(currentRecordIdx + 1)}><ChevronRight size={15}/></Button>
+        </div>}
+      </div>
       <div className="block-navigation"><div className="block-navigation-title">Blok pada form SE2026</div>{sections.map(item => <button key={item.section_id} aria-current={item.section_id === activeBlock ? 'location' : undefined} className={item.section_id === activeBlock ? 'active' : ''} onClick={() => select({block: item.section_id})}>
         <span className="block-symbol">{blockDescriptions[item.section_id]?.badge || <BookOpen size={16}/>}</span><span>{item.title}</span>
       </button>)}</div>

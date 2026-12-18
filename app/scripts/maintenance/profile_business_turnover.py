@@ -2,20 +2,20 @@
 from __future__ import annotations
 
 import argparse
-from collections import Counter
-from decimal import localcontext
 import json
-from pathlib import Path
 import sqlite3
 import sys
+from collections import Counter
+from decimal import localcontext
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT/'app/src'))
+from profile_business_profit import SPECS, protected_counts
 from se2026.analytics import Analytics
 from se2026.analytics.numeric import parse_decimal
 from se2026.common import dump, q, sha256, utcnow
 from se2026.web.settings import Settings
-from profile_business_profit import SPECS, protected_counts
 
 CLASSES = ['MIKRO', 'KECIL', 'MENENGAH', 'BESAR', 'BELUM_TERSEDIA',
            'NILAI_TIDAK_VALID', 'PERIODE_BULANAN']

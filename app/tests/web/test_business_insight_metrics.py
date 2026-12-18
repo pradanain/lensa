@@ -1,7 +1,6 @@
 import sqlite3
 
 import pytest
-
 from se2026.analytics import Analytics
 from se2026.analytics.numeric import worker_band
 from se2026.common import sha256

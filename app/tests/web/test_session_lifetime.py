@@ -3,7 +3,6 @@ from types import SimpleNamespace
 
 import pytest
 from pydantic import ValidationError
-
 from se2026.common import sha256
 from se2026.web import security
 from se2026.web.database import token_hash

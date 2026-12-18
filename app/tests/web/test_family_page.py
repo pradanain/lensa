@@ -2,14 +2,12 @@ import sqlite3
 from unittest.mock import patch
 
 import pytest
-
 from se2026.analytics import Analytics
 from se2026.common import sha256
 from se2026.web.family_directory import enrich_family_records
 
 from .synthetic import V1, V2
 from .test_xlsx_export import sheet
-from se2026.web.xlsx_export import MASKED_VALUE
 
 
 @pytest.mark.parametrize("scope", ["families", "members"])
@@ -33,14 +31,14 @@ def test_family_kk_search_display_export_and_exact_version_access(portal, analys
         assert client.post(endpoint+'search', json={'q': other}).json()['total'] == 0
     else:
         assert client.post(endpoint+'search', json={'q': other}).json()['rows'][0]['family_kk'] == other
-    assert analyst.post(endpoint+'search', json={'q': number}).json()['total'] == 0
-    restricted = analyst.post(endpoint+'search', json={'q': 'DTD-0001'}).json()['rows']
-    assert restricted and all(row['family_kk'] is None for row in restricted)
+    assert analyst.post(endpoint+'search', json={'q': number}).json()['total'] > 0
+    viewer_rows = analyst.post(endpoint+'search', json={'q': 'DTD-0001'}).json()['rows']
+    assert viewer_rows and any(row['family_kk'] == number for row in viewer_rows)
     assert 'Nomor KK' in [cell.value for cell in sheet(analyst.post(endpoint+'export', json={}))[1]]
     workbook = sheet(client.post(endpoint+'export', json={'q': number}))
     column = [cell.value for cell in workbook[1]].index('Nomor KK') + 1
     assert workbook.cell(2, column).value == number and workbook.cell(2, column).data_type == 's'
-    assert viewer.post(endpoint+'search', json={'q': number}).json()['total'] == 0
+    assert viewer.post(endpoint+'search', json={'q': number}).json()['total'] > 0
     with sqlite3.connect(settings.census_db) as con:
         assert con.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
         assert con.execute('PRAGMA foreign_key_check').fetchall() == []
@@ -83,13 +81,13 @@ def test_member_nik_search_display_and_export_preserve_text_and_role(portal, ana
         assert result['rows'][0]['member_nik']==nik
         assert result['rows'][0]['index1']=='001'
     for user in [analyst]:
-        assert user.post(endpoint+'search',json={'source':'dtd','q':nik}).json()['total']==0
-        assert all(row['member_nik'] is None for row in user.post(endpoint+'search',json={'source':'dtd'}).json()['rows'])
+        assert user.post(endpoint+'search',json={'source':'dtd','q':nik}).json()['total']==1
+        assert any(row['member_nik']==nik for row in user.post(endpoint+'search',json={'source':'dtd','q':nik}).json()['rows'])
         assert 'NIK' in [cell.value for cell in sheet(user.post(endpoint+'export',json={'source':'dtd'}))[1]]
     workbook=sheet(client.post(endpoint+'export',json={'source':'dtd','q':nik}))
     column=[cell.value for cell in workbook[1]].index('NIK')+1
     assert workbook.cell(2,column).value==nik and workbook.cell(2,column).data_type=='s'
-    assert viewer.post(endpoint+'search',json={'q':nik}).json()['total']==0
+    assert viewer.post(endpoint+'search',json={'q':nik}).json()['total']==1
     assert sha256(settings.census_db)==before
 
 

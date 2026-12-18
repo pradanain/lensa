@@ -2,12 +2,11 @@ from __future__ import annotations
 
 import csv
 import json
-import re
 import sqlite3
 from collections import Counter
 
+from .common import utcnow, write_csv
 from .layout import DOCUMENTS, write_document
-from .common import q, sha256, utcnow, write_csv
 from .scanner import load_config
 
 

@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
-from se2026.web.database import AppDatabase, token_hash
 from se2026.common import sha256
+from se2026.web.database import AppDatabase, token_hash
 
 from .conftest import PASSWORD
 
@@ -155,7 +155,7 @@ def test_legacy_accounts_are_viewers_without_rewriting_account_rows(portal, lega
         con.execute("UPDATE users SET role=? WHERE username='viewer'", (legacy,))
     client = sign_in(TestClient(app), 'viewer')
     user = client.get('/api/v1/auth/session').json()['user']
-    assert user['role'] == 'viewer' and user['can_detail'] and not user['can_sensitive']
+    assert user['role'] == 'viewer' and user['can_detail'] and user['can_sensitive']
     assert client.post('/api/v1/directories/businesses/export', json={}).status_code == 200
     assert client.get('/api/v1/auth/users').status_code == 403
     users = admin.get('/api/v1/auth/users').json()['rows']

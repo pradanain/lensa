@@ -85,7 +85,7 @@ export function Kbli() {
     const selected = selection[selection.length - 1];
     function directory(node: Node, source: 'dtd' | 'ub') { void navigate({ to: '/usaha', search: { ...search,tab: 'direktori', source, qualified:qualified?'true':undefined, enumerated:enumerated?'true':undefined, kbli_category: category || node.category || undefined, kbli_prefix: node.prefix } }); }
     return <div className="analysis-layout kbli-layout">
-    <FilterPanel title="Filter klasifikasi">
+    <FilterPanel title="Filter klasifikasi" activeCount={(category?1:0)+(prefix?1:0)}>
 
     <Card className="filter-card">
       <div className="kbli-hierarchy-filters">

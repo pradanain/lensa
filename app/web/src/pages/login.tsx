@@ -28,6 +28,6 @@ export function Login(){
         {error&&<div id="login-error" className="form-error" role="alert">{error}</div>}
         <Button type="submit" className="access-submit" disabled={pending}>{pending?<><LoaderCircle className="login-spinner" size={17}/>Memproses...</>:<>Masuk ke portal<ArrowRight size={17}/></>}</Button>
       </form></main>
-    <footer className="login-footer"><p>© {new Date().getFullYear()} BPS Kabupaten Bulungan</p><p className="login-credit">Made with <Heart size={12} aria-label="love" className="footer-heart"/> and <Coffee size={12} aria-label="coffee"/> by <span>Novanni Indi Pradana</span></p></footer>
+    <footer className="login-footer"><p className="login-credit">Made with <Heart size={12} aria-label="love" className="footer-heart"/> and <Coffee size={12} aria-label="coffee"/> by <span>Novanni Indi Pradana</span></p></footer>
   </div>
 }

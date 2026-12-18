@@ -2,12 +2,12 @@
 from __future__ import annotations
 
 import argparse
-from collections import Counter
-from decimal import Decimal, ROUND_HALF_UP, localcontext
 import json
-from pathlib import Path
 import sqlite3
 import sys
+from collections import Counter
+from decimal import ROUND_HALF_UP, Decimal, localcontext
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'app/src'))

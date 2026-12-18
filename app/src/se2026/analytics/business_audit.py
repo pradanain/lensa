@@ -7,12 +7,12 @@ import hashlib
 import json
 import re
 import sqlite3
-from functools import lru_cache
 from collections import Counter, defaultdict
+from functools import lru_cache
 from pathlib import Path
 from threading import Lock
 
-from ..common import timestamp, sha256, sheets, xlsx_rows
+from ..common import sha256, sheets, timestamp, xlsx_rows
 
 COMPLETE = {'APPROVED BY Pengawas', 'COMPLETED BY Admin Kabupaten'}
 SMALL_SCALES = {'UM', 'UMK', 'UMKM'}

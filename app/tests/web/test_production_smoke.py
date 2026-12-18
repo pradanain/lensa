@@ -5,7 +5,6 @@ from email.message import Message
 from urllib.parse import urlsplit
 
 from fastapi.testclient import TestClient
-
 from se2026.web.bootstrap import provision
 from se2026.web.main import create_app
 from se2026.web.settings import Settings

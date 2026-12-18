@@ -9,13 +9,15 @@ from typing import Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..common import q
 from ..analytics.business_audit import register_population
 from ..analytics.snapshot import file_stamp
-from ..analytics.turnover import register_turnover, lookup as turnover_lookup, record as turnover_record
+from ..analytics.turnover import lookup as turnover_lookup
+from ..analytics.turnover import record as turnover_record
+from ..analytics.turnover import register_turnover
+from ..common import q
 from .business_directory import enrich_businesses
-from .family_directory import enrich_family_records
 from .database import census_connection
+from .family_directory import enrich_family_records
 from .sls_reference import SlsReference
 
 
@@ -62,7 +64,7 @@ class DirectoryIndex:
         """Compatibility accessor; normal searches order by persisted integers."""
         self.ensure()
         self.ensure_order(scope)
-        column = "score_admin" if role == "admin" else "score_viewer"
+        column = "score_admin" if role in ("admin", "viewer") else "score_viewer"
         with self.db.connection() as con:
             return {row[0]: row[1] for row in con.execute(
                 "SELECT record_key," + column + " FROM directory_rows WHERE scope=?", (scope,))}
@@ -460,7 +462,7 @@ class DirectoryIndex:
             if not words:
                 clauses.append("0=1")
             else:
-                column = "{search_text restricted_text}" if role == "admin" else "search_text"
+                column = "{search_text restricted_text}" if role in ("admin", "viewer") else "search_text"
                 terms = " AND ".join('"' + word.replace('"', '""') + '"*' for word in words)
                 clauses.append("d.id IN (SELECT rowid FROM directory_fts WHERE directory_fts MATCH ?)")
                 bindings.append(column + " : (" + terms + ")")
@@ -474,7 +476,7 @@ class DirectoryIndex:
                     or (scope in ("families", "members") and payload.sort in ("id", "family_priority")))
         if priority:
             self.ensure_order(scope)
-            column = "score_admin" if role == "admin" else "score_viewer"
+            column = "score_admin" if role in ("admin", "viewer") else "score_viewer"
             order = (
                 "d.status_rank ASC,d." + column + " DESC,"
                 "d.title COLLATE NOCASE ASC,d.assignment_id ASC,d.version ASC,d.index1 ASC,d.id ASC"

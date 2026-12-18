@@ -36,6 +36,8 @@
 .account-table .account-identity small { font-size:11px; margin-top:2px; }
 .accounts-page .account-actions { display:table-cell; text-align:center; }
 .account-action-buttons { display:inline-flex; flex-wrap:wrap; justify-content:center; gap:2px; }
+.account-action-buttons .button:disabled { background:transparent; border-color:transparent; color:#c3cdd6; }
+.account-action-buttons .account-delete-btn:hover:not(:disabled) { color:#ad362b; background:#fff2f0; border-color:#f2c9c4; }
 .admin-modal .account-form .account-activate { display:flex; align-items:center; gap:8px; }
 .account-table .search-select { width:100%; max-width:190px; }
 .account-table .search-select-trigger { min-height:38px; font-size:12px; }

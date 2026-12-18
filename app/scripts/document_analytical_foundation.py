@@ -1,9 +1,9 @@
 """Render analytical documentation from validated local artifacts; no database access."""
 import json
+import sys
 from collections import defaultdict
 from pathlib import Path
 from xml.etree import ElementTree as ET
-import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"app/src"))

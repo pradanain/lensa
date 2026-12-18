@@ -1,7 +1,6 @@
 import sqlite3
 
 import pytest
-
 from se2026.analytics import Analytics
 from se2026.analytics.business_audit import duplicate_groups
 from se2026.analytics.business_location_audit import classify_location

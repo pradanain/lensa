@@ -1,26 +1,37 @@
 """Bounded process memoization for verified, read-only analytical snapshots."""
 
+import os
 from collections import OrderedDict
 from copy import deepcopy
-from pathlib import Path
 from threading import Event, Lock
 
 
 def file_stamp(path):
-    path = Path(path)
+    text = str(path)
     try:
-        stat = path.stat()
+        stat = os.stat(text)
     except FileNotFoundError:
-        return (str(path), None)
-    return (str(path), stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+        return (text, None)
+    return (text, stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+
+
+def definitions_token(root):
+    root_path = os.path.abspath(str(root))
+    paths = []
+    for folder in ('app/config/analytics', 'app/sql/analytics'):
+        base = os.path.join(root_path, folder)
+        if not os.path.isdir(base):
+            continue
+        for dirpath, dirnames, filenames in os.walk(base):
+            dirnames.sort()
+            for name in sorted(filenames):
+                paths.append(os.path.join(dirpath, name))
+    return tuple(file_stamp(path) for path in sorted(paths))
 
 
 def snapshot_token(database, root):
-    database, root = Path(database).resolve(), Path(root).resolve()
-    paths = [database, Path(str(database) + '-wal')]
-    for folder in ('app/config/analytics', 'app/sql/analytics'):
-        paths.extend(sorted(path for path in (root / folder).rglob('*') if path.is_file()))
-    return tuple(file_stamp(path) for path in paths)
+    db_path = os.path.abspath(str(database))
+    return (file_stamp(db_path), file_stamp(db_path + '-wal'), *definitions_token(root))
 
 
 class SnapshotMemo:

@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 from openpyxl import Workbook
-
 from se2026.common import dump, sha256
 from se2026.ingestion import PipelineError, sync
 from se2026.organization import reorganize

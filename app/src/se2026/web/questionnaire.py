@@ -7,9 +7,9 @@ from fastapi import HTTPException
 
 from ..analytics.numeric import parse_decimal
 from ..common import q, timestamp
-from .detail_access import viewer_field_allowed
 from .business_directory import coordinates, map_link_coordinates
 from .database import census_connection
+from .detail_access import viewer_field_allowed
 from .questionnaire_rules import apply_display_rules
 from .sls_reference import SlsReference
 
@@ -88,9 +88,9 @@ def geography_value(schema, row):
 
 
 class Questionnaires:
-    def __init__(self, settings, references):
+    def __init__(self, settings, references, sls_reference=None):
         self.settings, self.references = settings, references
-        self.sls_reference = SlsReference(settings.root, settings.sls_reference)
+        self.sls_reference = sls_reference or SlsReference(settings.root, settings.sls_reference)
         folder = settings.root / "app/config/questionnaires"
         self.forms = {
             name: json.loads((folder / (name + ".json")).read_text(encoding="utf-8"))
@@ -189,7 +189,7 @@ class Questionnaires:
     ):
         if system not in self.forms or len(assignment_id) > 100:
             raise HTTPException(404, "QUESTIONNAIRE_NOT_FOUND")
-        can_sensitive = role == "admin"
+        can_sensitive = role in {"admin", "viewer"}
         form = self.forms[system]
         source_ids = [
             sid
@@ -620,7 +620,8 @@ class Questionnaires:
             )
         if system == "dtd":
             apply_display_rules(form, rendered)
-        from ..analytics.turnover import lookup as turnover_lookup, record as turnover_record
+        from ..analytics.turnover import lookup as turnover_lookup
+        from ..analytics.turnover import record as turnover_record
         turnover = turnover_record(turnover_lookup(self.settings.census_db), system, assignment_id,
                                    version, selections.get('businesses')).public(sensitive=True)
         return dict(

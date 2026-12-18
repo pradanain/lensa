@@ -1,7 +1,7 @@
 """Explicit numeric formats, no float coercion and no implicit missing=zero."""
+import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation, localcontext
-import re
 
 
 @dataclass(frozen=True)

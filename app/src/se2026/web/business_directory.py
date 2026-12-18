@@ -42,7 +42,7 @@ def enrich_businesses(settings, rows, role):
     condition = " WHERE assignment_id IN (" + placeholders + ")" if len(ids) <= 1000 else ""
     bindings = ids if condition else []
     businesses, families, ub, legal = (defaultdict(list) for _ in range(4))
-    sensitive = role == "admin"
+    sensitive = role in {"admin", "viewer"}
     with census_connection(settings) as con:
         dtd_fields = "assignment_id,__version_normalized,index1,nama_pengusaha_pj,alamat_usaha,geotag_latitude,geotag_longitude"
         for item in con.execute("SELECT " + dtd_fields + " FROM mart_usaha" + condition, bindings):

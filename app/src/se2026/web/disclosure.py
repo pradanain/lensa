@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from decimal import Decimal
+
 from ..analytics.client import complementary_kbli_geo
 
 

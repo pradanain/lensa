@@ -1,6 +1,6 @@
+import re
 import secrets
 import sqlite3
-import re
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -12,18 +12,18 @@ from .database import next_user_id, token_hash
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 hasher = PasswordHash.recommended()
 dummy_hash = hasher.hash(secrets.token_urlsafe(24))
-ROLES = {"admin", "viewer", "matcher"}
+ROLES = {"admin", "viewer"}
 DETAIL_ROLES = {"admin", "viewer"}
 COMMITMENT_VERSION = "privacy_commitment_v1"
 
 
 def public_role(role):
     # Preserve existing account rows and the SQLite role constraint.
-    return "viewer" if role in {"analyst_detail", "aggregate_viewer"} else role
+    return "viewer" if role in {"analyst_detail", "aggregate_viewer", "matcher"} else role
 
 
 def stored_role(role):
-    return "analyst_detail" if role in {"viewer", "matcher"} else role
+    return "analyst_detail" if role == "viewer" else role
 
 
 class Credentials(BaseModel):
@@ -61,28 +61,42 @@ def authenticated_user(request: Request):
             "username": "Lokal",
             "role": "admin",
             "csrf": request.cookies.get("portal_csrf", ""),
+            "commitment_accepted": True,
         }
+    cached = getattr(request.state, "_authenticated_user", None)
+    if cached is not None:
+        return cached
     token = request.cookies.get("portal_session")
     if not token:
         raise HTTPException(401, "LOGIN_REQUIRED")
+    hashed = token_hash(token)
+    now = int(time.time())
     with request.app.state.app_db.connection() as con:
         row = con.execute(
-            "SELECT u.id,u.username,COALESCE(u.role_override,u.role) AS role,u.must_change_password,s.csrf,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.active=1",
-            (token_hash(token), int(time.time())),
+            "SELECT u.id,u.username,COALESCE(u.role_override,u.role) AS role,u.must_change_password,s.csrf,s.expires_at,"
+            "(sc.token_hash IS NOT NULL) AS commitment_accepted "
+            "FROM sessions s JOIN users u ON u.id=s.user_id "
+            "LEFT JOIN session_commitments sc ON sc.token_hash=s.token_hash AND sc.version=? "
+            "WHERE s.token_hash=? AND s.expires_at>? AND u.active=1",
+            (COMMITMENT_VERSION, hashed, now),
         ).fetchone()
     if not row:
         with request.app.state.app_db.connection() as con:
-            con.execute("DELETE FROM sessions WHERE token_hash=? AND expires_at<=?",
-                        (token_hash(token), int(time.time())))
+            con.execute("DELETE FROM sessions WHERE token_hash=? AND expires_at<=?", (hashed, now))
         raise HTTPException(401, "SESSION_EXPIRED")
     if request.method not in ("GET", "HEAD", "OPTIONS"):
         csrf_guard(request)
         if not secrets.compare_digest(row["csrf"], request.headers.get("x-csrf-token", "")):
             raise HTTPException(403, "CSRF_REQUIRED")
-    return {**dict(row), "role": public_role(row["role"])}
+    user = {**dict(row), "role": public_role(row["role"]), "commitment_accepted": bool(row["commitment_accepted"])}
+    request.state._authenticated_user = user
+    return user
 
 
 def commitment_accepted(request: Request):
+    cached = getattr(request.state, "_authenticated_user", None)
+    if cached is not None and "commitment_accepted" in cached:
+        return bool(cached["commitment_accepted"])
     with request.app.state.app_db.connection() as con:
         return con.execute(
             "SELECT 1 FROM session_commitments WHERE token_hash=? AND version=?",
@@ -101,18 +115,6 @@ def current_user(request: Request):
     user = password_ready_user(request)
     if request.app.state.settings.auth_enabled and not commitment_accepted(request):
         raise HTTPException(403, "COMMITMENT_REQUIRED")
-    if user["role"] == "matcher":
-        # Fail closed: only directory data and its filter options are permitted.
-        allowed = {
-            ("GET", "/api/v1/auth/session"),
-            ("POST", "/api/v1/directories/businesses/search"),
-            ("GET", "/api/v1/geography"),
-            ("GET", "/api/v1/directory-statuses"),
-            ("GET", "/api/v1/kbli/catalog"),
-            ("POST", "/api/v1/activity/events"),
-        }
-        if (request.method, request.url.path) not in allowed:
-            raise HTTPException(403, "MATCHER_DIRECTORY_ONLY")
     return user
 
 
@@ -131,12 +133,13 @@ def require_admin(user=Depends(current_user)):
 
 
 def public_user(user):
+    role = public_role(user["role"])
     return {
         "id": user["id"],
         "username": user["username"],
-        "role": public_role(user["role"]),
-        "can_detail": public_role(user["role"]) in DETAIL_ROLES,
-        "can_sensitive": user["role"] == "admin",
+        "role": role,
+        "can_detail": role in DETAIL_ROLES,
+        "can_sensitive": role in DETAIL_ROLES,
         "must_change_password": bool(user.get("must_change_password")),
     }
 
@@ -241,7 +244,7 @@ def login(payload: Credentials, request: Request, response: Response):
         if not user:
             raise HTTPException(401, "LOGIN_FAILED")
         con.execute("DELETE FROM sessions WHERE expires_at<=?", (now,))
-        con.execute("DELETE FROM login_attempts WHERE client_hash=?", (client,))
+        con.execute("DELETE FROM login_attempts WHERE client_hash=? OR window_start<=?", (client, now - 300))
         con.execute(
             "INSERT INTO sessions VALUES(?,?,?,?)",
             (token_hash(token), user["id"], csrf, now + request.app.state.settings.session_hours * 3600),
@@ -365,7 +368,7 @@ def add_user(payload: NewUser, request: Request, user=Depends(require_admin)):
             next_id = next_user_id(con)
             created = con.execute(
                 "INSERT INTO users(id,username,password_hash,role,role_override,created_at) VALUES(?,?,?,?,?,?)",
-                (next_id, payload.username, hasher.hash(payload.password), stored_role(payload.role), "matcher" if payload.role == "matcher" else None, int(time.time())),
+                (next_id, payload.username, hasher.hash(payload.password), stored_role(payload.role), None, int(time.time())),
             ).lastrowid
     except sqlite3.IntegrityError:
         raise HTTPException(409, "USERNAME_ALREADY_EXISTS") from None
@@ -408,7 +411,7 @@ def update_user(user_id: int, payload: UserUpdate, request: Request, user=Depend
             changed = username != target["username"] or role != target_role or active != bool(target["active"]) or new_hash is not None
             con.execute("UPDATE users SET username=?,role=?,role_override=?,active=? WHERE id=?",
                         (username, stored_role(role) if role != target_role else target["role"],
-                         ("matcher" if role == "matcher" else None) if role != target_role else target["role_override"], int(active), user_id))
+                         None if role != target_role else target["role_override"], int(active), user_id))
             if new_hash is not None:
                 con.execute("UPDATE users SET password_hash=?,must_change_password=1 WHERE id=?", (new_hash, user_id))
             if changed:

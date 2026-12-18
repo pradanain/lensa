@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT/'app/src'))
 from se2026.analytics import Analytics
-from se2026.analytics.turnover import GROUPS, BASES, register_turnover
+from se2026.analytics.turnover import BASES, GROUPS, register_turnover
 from se2026.common import dump, sha256, utcnow
 from se2026.web.database import census_connection
 from se2026.web.directory import DirectoryIndex, DirectoryQuery

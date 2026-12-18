@@ -2,6 +2,8 @@ name: Build and publish LENSA
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -61,6 +63,7 @@ jobs:
         working-directory: app/web
       - run: python -m pytest app/tests -q
   deploy-check:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -100,7 +103,7 @@ jobs:
           docker network rm cloudflared-net
   publish:
     needs: [verify, verify-python, deploy-check]
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

@@ -59,6 +59,24 @@ class KbliHierarchy:
                     + "."
                 )
         self.categories = {code: r["title"] for code, r in self.nodes.items() if r["level"] == 1}
+        self._node_counts = {code: [0, 0] for code in self.nodes}
+        self._prefix_counts = {}
+        for code, leaf in self.leaves.items():
+            outside = int(bool(leaf["outside_se"]))
+            cat = leaf["category"]
+            for prefix in (cat, code[:2], code[:3], code[:4], code):
+                pair = self._node_counts.get(prefix)
+                if pair is not None:
+                    pair[0] += 1
+                    pair[1] += outside
+            p1 = self._prefix_counts.setdefault(code[0], {})
+            cat_pair = p1.setdefault(cat, [0, 0])
+            cat_pair[0] += 1
+            cat_pair[1] += outside
+        self._nodes_by_level = {
+            lvl: sorted((r for r in self.nodes.values() if r["level"] == lvl), key=lambda r: r["code"])
+            for lvl in range(2, 6)
+        }
 
     def technical_prefix(self, prefix, category=None):
         divisions = [
@@ -106,11 +124,13 @@ class KbliHierarchy:
     def tree(self, category=None, prefix="", level=2, text=""):
         if level == 1:
             prefixes = sorted(
-                {code[0] for code, row in self.leaves.items() if not category or row["category"] == category}
+                code
+                for code, by_cat in self._prefix_counts.items()
+                if not category or category in by_cat
             )
             nodes = [self.technical_prefix(code, category) for code in prefixes]
         else:
-            nodes = [dict(r) for r in self.nodes.values() if r["level"] == level]
+            nodes = self._nodes_by_level.get(level, [])
         output = []
         terms = text.casefold().split()
         for node in nodes:
@@ -119,17 +139,21 @@ class KbliHierarchy:
             content = (node["code"] + " " + node["title"] + " " + node["description"]).casefold()
             if any(term not in content for term in terms):
                 continue
-            children = [
-                r
-                for code, r in self.leaves.items()
-                if code.startswith(node["code"]) and (not category or r["category"] == category)
-            ]
+            if level == 1:
+                by_cat = self._prefix_counts.get(node["code"], {})
+                if category:
+                    ref_count, out_count = by_cat.get(category, (0, 0))
+                else:
+                    ref_count = sum(v[0] for v in by_cat.values())
+                    out_count = sum(v[1] for v in by_cat.values())
+            else:
+                ref_count, out_count = self._node_counts.get(node["code"], (0, 0))
             output.append(
                 {
                     **node,
                     "category_label": self.categories.get(node["category"], "Lintas kategori"),
-                    "reference_codes": len(children),
-                    "outside_se_codes": sum(r["outside_se"] for r in children),
+                    "reference_codes": ref_count,
+                    "outside_se_codes": out_count,
                 }
             )
-        return sorted(output, key=lambda r: r["code"])
+        return output

@@ -4,9 +4,14 @@ import sqlite3
 from pathlib import Path
 
 import pytest
-
-from se2026.ub_integration import (ASSIGNMENT_STATUS, VERSION_PROVENANCE, UBIntegrationError,
-                                   build_ub_marts, validate_ub_mart, verify_source_aliases)
+from se2026.ub_integration import (
+    ASSIGNMENT_STATUS,
+    VERSION_PROVENANCE,
+    UBIntegrationError,
+    build_ub_marts,
+    validate_ub_mart,
+    verify_source_aliases,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 

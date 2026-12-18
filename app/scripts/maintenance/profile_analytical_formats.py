@@ -4,14 +4,14 @@ import re
 import sqlite3
 import sys
 from collections import Counter
-from decimal import Decimal,InvalidOperation
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[3]
 sys.path.insert(0,str(ROOT/'app/src'))
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from se2026.common import dump,q,sha256,write_csv
 from audit_analytical_readiness import variable_role
+from se2026.common import dump, q, sha256, write_csv
 
 
 def format_class(value):

@@ -21,6 +21,7 @@ class AppDatabase:
         self.settings = settings
         settings.app_db.parent.mkdir(parents=True, exist_ok=True)
         with self.connection() as con:
+            con.execute("PRAGMA journal_mode=WAL")
             con.executescript("""
                 CREATE TABLE IF NOT EXISTS users(
                     id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL,
@@ -85,6 +86,7 @@ class AppDatabase:
         con = sqlite3.connect(self.settings.app_db, timeout=30)
         con.row_factory = sqlite3.Row
         con.execute("PRAGMA foreign_keys=ON")
+        con.execute("PRAGMA synchronous=NORMAL")
         con.execute("PRAGMA busy_timeout=30000")
         try:
             yield con
